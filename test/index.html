@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f7f2e6" />
+  <meta name="description" content="十道题，测出你属于哪种鸟人，并进入对应的鸟类小游戏。" />
+  <title>你是什么鸟人？· 测试</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-screen="intro">
+  <div class="page">
+    <header class="topbar">
+      <a class="brand" href="../index.html">鸟人图鉴</a>
+      <span class="topbar-note">城市鸟类观察小游戏合集</span>
+    </header>
+
+    <main>
+      <div class="stage">
+
+        <!-- ========== 开始 ========== -->
+        <section class="screen cover" id="screen-intro" aria-labelledby="intro-title">
+          <p class="eyebrow">城市鸟人观察计划 · 第 01 期</p>
+          <h1 id="intro-title">你是什么<br /><span class="mark">鸟人？</span></h1>
+          <p class="lede">
+            十道题，凭第一反应选。没有对错，也不用想太久——<br />
+            鸟生本来就各有各的过法。
+          </p>
+          <button class="cta" id="start-btn" type="button">
+            <strong>开始测试</strong>
+            <small>10 道题 · 约 1 分钟</small>
+          </button>
+          <p class="fineprint">完成后解锁属于你的鸟类小游戏 · 结果仅供娱乐</p>
+        </section>
+
+        <!-- ========== 答题 ========== -->
+        <section class="screen" id="screen-quiz" aria-labelledby="q-text" hidden>
+          <div class="quiz-head">
+            <span class="q-index" id="q-index">第 1 题</span>
+            <span class="q-total" id="q-total">共 10 题</span>
+          </div>
+          <div class="bar" role="progressbar" aria-label="答题进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <i id="q-bar"></i>
+          </div>
+
+          <div class="q-card">
+            <h2 class="q-text" id="q-text">题目加载中……</h2>
+            <div class="options" id="options"></div>
+            <div class="q-actions">
+              <button class="ghost" id="back-btn" type="button" disabled>已是第一题</button>
+              <span class="kbd-hint">按 1 / 2 也可以选</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== 揭晓 ========== -->
+        <section class="screen reveal" id="screen-reveal" aria-live="polite" hidden>
+          <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <p id="reveal-text">10 道题答完啦！正在揭晓你的鸟人身份……</p>
+        </section>
+
+        <!-- ========== 结果 ========== -->
+        <section class="screen result-wrap" id="screen-result" aria-labelledby="result-title" hidden>
+          <article class="result-card" id="result-card">
+            <div class="result-art">
+              <img id="result-img" alt="" width="720" height="720" />
+            </div>
+            <p class="result-no" id="result-no">鸟人图鉴</p>
+            <h1 class="result-title" id="result-title">你是……</h1>
+            <p class="result-desc" id="result-desc"></p>
+
+            <div class="howto">
+              <b>玩法</b>
+              <span id="result-howto"></span>
+            </div>
+
+            <div class="file-note" id="file-note" hidden>
+              <span>本地文件模式：这个小游戏需要本地服务器才能加载。</span>
+              <button type="button" id="file-note-btn">查看启动方法</button>
+            </div>
+
+            <a class="play" id="play-btn" href="#" rel="noopener">
+              <span class="play-main">体验你的鸟人生活</span>
+              <span class="play-sub" id="play-sub">开始小游戏</span>
+            </a>
+            <button class="retry" id="retry-btn" type="button">再测一次</button>
+          </article>
+        </section>
+
+      </div>
+    </main>
+
+    <footer>
+      <span>人工智能导论 · 鸟类小游戏合集</span>
+      <span><a href="../index.html">返回首页</a> · 小游戏在当前页打开，可用浏览器返回键回来</span>
+    </footer>
+  </div>
+
+  <div class="modal" id="local-modal" hidden>
+    <div class="modal-mask" data-close="1"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="local-title">
+      <p class="modal-kicker">本地文件模式</p>
+      <h2 id="local-title">这个小游戏需要本地服务器</h2>
+      <p class="modal-text">
+        你现在是直接双击打开的网页。浏览器出于安全限制会拦掉游戏的脚本，
+        所以点进去可能只有文字、没有画面。换成下面的方式打开就能正常玩。
+      </p>
+      <ol class="modal-steps">
+        <li>在项目文件夹里双击 <code>start-local.bat</code></li>
+        <li>等浏览器自动打开 <code>http://localhost:8000/</code></li>
+        <li>从首页重新进入测试，再点一次“体验你的鸟人生活”</li>
+      </ol>
+      <div class="cmd">
+        <code id="cmd-text">python -m http.server 8000</code>
+        <button type="button" id="copy-btn">复制命令</button>
+      </div>
+      <p class="modal-note">
+        如果仍然打开，页面可能只有文字、没有画面；这是文件模式的限制，不是游戏坏了。
+        上传到 GitHub Pages 后不会出现这个问题。
+      </p>
+      <div class="modal-actions">
+        <a class="modal-ghost" id="modal-open" href="#">仍然打开</a>
+        <button type="button" class="modal-primary" id="modal-cancel">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

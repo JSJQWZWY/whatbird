@@ -1,0 +1,22 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python
+__pycache__/
+*.py[cod]
+
+# 本地工具缓存
+.workbuddy/
+.vscode/
+.idea/
+
+# 只留在本地的课程资料 / 备份，不发布到 Pages
+备份/
+*.docx
+*.xlsx
+操作说明.txt
+
+# 日志
+*.log

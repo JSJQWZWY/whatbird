@@ -1,0 +1,1622 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>乌鸫面 · 拔蚯蚓</title>
+<link rel="icon" href="data:,">
+<style>
+  *{ box-sizing:border-box; }
+  html, body{
+    margin:0; width:100%; height:100%; overflow:hidden;
+    background:#7fa8c4;
+    font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;
+    -webkit-tap-highlight-color:transparent;
+  }
+  #game{ position:fixed; inset:0; }
+  #game canvas{ display:block; width:100%; height:100%; cursor:pointer; touch-action:none; }
+
+  /* ---------- 左上计数器 ---------- */
+  #hud{
+    position:fixed; left:14px; top:14px; z-index:10;
+    padding:11px 16px 12px; border-radius:14px;
+    color:#243026; background:rgba(255,255,255,.82);
+    box-shadow:0 8px 22px rgba(20,40,30,.16);
+    font-size:13px; line-height:1.6; pointer-events:none; user-select:none;
+  }
+  #hud .title{ font-size:12px; letter-spacing:3px; color:#7d8f74; margin-bottom:5px; }
+  #hud .row{ display:flex; align-items:baseline; gap:6px; color:#4d5c48; }
+  #hud .row b{
+    font-size:19px; color:#243026; min-width:1.5em; text-align:right;
+    font-variant-numeric:tabular-nums;
+  }
+  #hud .row i{ font-style:normal; font-size:11px; color:#93a389; }
+
+  /* ---------- 底部提示 ---------- */
+  #tip{
+    position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:10;
+    padding:8px 16px; border-radius:999px; white-space:nowrap;
+    color:#fff; background:rgba(30,45,35,.55); font-size:13px;
+    pointer-events:none; user-select:none; transition:opacity .35s ease;
+  }
+  #tip.hide{ opacity:0; }
+
+  /* ---------- 乌鸫头顶气泡 ---------- */
+  #bubble{
+    position:fixed; left:0; top:0; z-index:11; pointer-events:none;
+    padding:9px 16px; border-radius:14px; white-space:nowrap;
+    background:#fffdf4; color:#2c2418; font-size:15px; font-weight:700;
+    border:2px solid #8a5a32;
+    box-shadow:0 8px 20px rgba(30,20,10,.22);
+    opacity:0; transition:opacity .18s ease, transform .18s ease;
+    transform-origin:50% 100%;
+  }
+  #bubble.show{ opacity:1; }
+  #bubble::after{
+    content:""; position:absolute; left:50%; bottom:-9px; margin-left:-8px;
+    width:0; height:0; border-left:8px solid transparent; border-right:8px solid transparent;
+    border-top:9px solid #8a5a32;
+  }
+
+  /* ---------- 拉扯面板 ---------- */
+  #fishPanel{
+    position:fixed; left:50%; top:16px; transform:translateX(-50%) translateY(-8px);
+    z-index:12; width:min(520px,64vw); padding:13px 18px 15px; border-radius:16px;
+    background:rgba(255,253,244,.95); border:2px solid #8a5a32;
+    box-shadow:0 12px 30px rgba(20,30,20,.24);
+    opacity:0; pointer-events:none;
+    transition:opacity .18s ease, transform .22s ease;
+  }
+  #fishPanel.show{ opacity:1; pointer-events:auto; transform:translateX(-50%) translateY(0); }
+  #fishPanel .head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; margin-bottom:8px; }
+  #fishPanel .head b{ font-size:15px; color:#3a2b1c; letter-spacing:1px; }
+  #fishPanel .head span{ font-size:12px; color:#8d7758; white-space:nowrap; }
+  .bar{ position:relative; height:15px; border-radius:8px; background:#e7ddc9;
+        box-shadow:inset 0 2px 4px rgba(90,70,40,.18); overflow:hidden; }
+  #progFill{ height:100%; width:30%; border-radius:8px;
+             background:linear-gradient(90deg,#e0a870,#c06d3c); }
+  #fishPanel.danger #progFill{ background:linear-gradient(90deg,#dc8b74,#b84a30); }
+  #fishPanel.danger{ animation:shake .28s linear infinite; }
+  @keyframes shake{
+    0%,100%{ transform:translateX(-50%) translateY(0); }
+    25%{ transform:translateX(calc(-50% - 3px)) translateY(0); }
+    75%{ transform:translateX(calc(-50% + 3px)) translateY(0); }
+  }
+  .jbar{ position:relative; margin-top:9px; height:20px; }
+  .jtrack{ position:absolute; inset:0; border-radius:10px; overflow:hidden;
+           background:repeating-linear-gradient(45deg,#ece0cc,#ece0cc 7px,#e3d6be 7px,#e3d6be 14px);
+           box-shadow:inset 0 2px 5px rgba(90,70,40,.18); }
+  #jzone{ position:absolute; top:0; bottom:0; border-radius:10px;
+          background:linear-gradient(180deg,#b0d286,#6f9c45);
+          box-shadow:inset 0 0 0 1.5px rgba(70,100,45,.35); }
+  #jind{ position:absolute; top:-3px; bottom:-3px; width:5px; margin-left:-2.5px; border-radius:3px;
+         background:#3b2d22; box-shadow:0 0 0 2px rgba(255,253,244,.95), 0 2px 6px rgba(0,0,0,.3); }
+
+  /* ---------- 弹窗 ---------- */
+  .mask{
+    position:fixed; inset:0; z-index:30; display:none;
+    align-items:center; justify-content:center; padding:18px;
+    background:rgba(12,20,18,.55); backdrop-filter:blur(3px);
+  }
+  .mask.show{ display:flex; animation:fadeIn .22s ease; }
+  @keyframes fadeIn{ from{ opacity:0; } to{ opacity:1; } }
+  .panel{
+    width:min(480px,92vw); max-height:88vh; overflow:auto;
+    padding:28px 26px 24px; border-radius:22px; color:#243026;
+    background:linear-gradient(180deg,#fdf8e8 0%,#f3e7c8 100%);
+    border:4px solid #8a5a32;
+    box-shadow:0 18px 50px rgba(0,0,0,.35), inset 0 0 0 4px rgba(255,255,255,.55);
+    animation:pop .26s cubic-bezier(.2,.9,.3,1.2);
+    scrollbar-width:none;
+  }
+  .panel::-webkit-scrollbar{ display:none; }
+  @keyframes pop{ from{ transform:scale(.94) translateY(10px); opacity:0; } to{ transform:none; opacity:1; } }
+  .panel h1{ margin:0 0 8px; font-size:30px; letter-spacing:2px; color:#7a3f10; text-shadow:2px 2px 0 #ffd98a; }
+  .panel h2{ margin:0 0 6px; font-size:22px; letter-spacing:1px; color:#7a3f10; }
+  .panel .kicker{ font-size:11.5px; letter-spacing:3px; color:#a4885c; margin-bottom:6px; }
+  .panel p{ margin:10px 0 0; font-size:13.5px; line-height:1.85; color:#5b4a34; }
+  .panel p b{ color:#3f3122; }
+  .panel .btn{
+    display:block; width:100%; margin-top:18px; padding:12px 20px; border:0; border-radius:999px;
+    font-size:16px; font-weight:700; letter-spacing:3px; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,#6fbf4a 0%,#4a8f2f 100%);
+    box-shadow:0 5px 0 #2f641c, 0 8px 18px rgba(0,0,0,.22);
+    transition:transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  }
+  .panel .btn:hover{ filter:brightness(1.06); }
+  .panel .btn:active{ transform:translateY(4px); box-shadow:0 1px 0 #2f641c, 0 3px 8px rgba(0,0,0,.22); }
+
+  #endTitle{ margin:6px 0 2px; font-size:23px; line-height:1.5; color:#3a2b1c; letter-spacing:.5px; }
+  #endTitle em{ font-style:normal; color:#c0622c; font-size:1.35em; padding:0 2px; font-variant-numeric:tabular-nums; }
+  .divider{ height:1px; margin:14px 0 4px;
+            background:linear-gradient(90deg,rgba(160,130,90,.5),rgba(160,130,90,0)); }
+  .ach{ display:flex; align-items:center; gap:12px; padding:12px 14px; margin-top:10px;
+        border-radius:14px; background:rgba(255,255,255,.45); border:1px solid rgba(160,130,90,.28); }
+  .ach.on{ background:linear-gradient(135deg,#fff2cd,#f7dfa6); border-color:#e0b25f;
+           box-shadow:0 8px 18px rgba(190,140,60,.22); }
+  .ach .badge{ width:38px; height:38px; flex:none; border-radius:50%; display:grid; place-items:center;
+               background:#dfd2b8; color:#9c8768; font-size:17px; }
+  .ach.on .badge{ background:linear-gradient(180deg,#f2bd5e,#d18d2c); color:#fff8e7;
+                  box-shadow:0 4px 12px rgba(190,130,40,.35); }
+  .ach .name{ font-size:16px; font-weight:700; color:#3a2b1c; }
+  .ach .cond{ font-size:12px; color:#8d775c; margin-top:2px; }
+  .ach .state{ margin-left:auto; flex:none; font-size:12px; color:#a08b70; }
+  .ach.on .state{ color:#b56d1e; font-weight:700; }
+  .achNone{ margin-top:12px; padding:16px 14px; border-radius:14px; text-align:center;
+    font-size:14px; color:#8d775c; background:rgba(255,255,255,.55);
+    border:1px dashed #dcc7a4; line-height:1.6; }
+  .sciNote{ margin-top:10px; padding:14px 14px 12px; border-radius:14px;
+    background:rgba(255,255,255,.5); border:1px solid rgba(160,130,90,.28); }
+  .sciNote .kicker{ margin-bottom:4px; }
+  .sciNote h2{ font-size:17px; margin:0 0 2px; letter-spacing:.5px; }
+  .sciNote p{ margin:8px 0 0; font-size:12.5px; line-height:1.8; color:#6b5842; }
+  .sciNote p b{ color:#4a3a28; }
+
+  .bootErr{ position:fixed; left:50%; top:24px; transform:translateX(-50%); z-index:99;
+            max-width:88vw; padding:10px 16px; border-radius:12px; font-size:13px; line-height:1.6;
+            background:#fffaf0; color:#7a4a20; border:1px solid #e0b98a; box-shadow:0 6px 20px rgba(90,60,20,.16); }
+
+  @media (max-width:720px){
+    #hud{ padding:8px 12px 9px; border-radius:12px; }
+    #hud .title{ display:none; }
+    #hud .row{ font-size:11.5px; }
+    #hud .row b{ font-size:16px; }
+    #fishPanel{ top:78px; width:92vw; }
+    #tip{ display:none; }
+    #bubble{ font-size:13px; padding:7px 12px; }
+  }
+</style><script type="importmap">
+{ "imports": { "three": "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="game"></div>
+
+<div id="hud">
+  <div class="title">乌鸫面</div>
+  <div class="row"><span>最长</span><b id="hudLongest">—</b><i>cm</i></div>
+  <div class="row"><span>已捕获</span><b id="hudCount">0</b><i>/ 5 条</i></div>
+</div>
+
+<div id="tip" class="hide">点击地面跳过去 · 点击草丛拔蚯蚓 · 按住左键或空格往外拽</div>
+
+<div id="bubble"><span id="bubbleText"></span></div>
+
+<div id="fishPanel">
+  <div class="head"><b>正在往外拽……</b><span>按住左键 / 空格 使判定线右移</span></div>
+  <div class="bar"><div id="progFill"></div></div>
+  <div class="jbar">
+    <div class="jtrack"><div id="jzone"></div></div>
+    <div id="jind"></div>
+  </div>
+</div>
+
+<!-- 开场 -->
+<div class="mask show" id="welcome">
+  <div class="panel">
+    <div class="kicker">一棵草地，一只乌鸫</div>
+    <h1>来做乌鸫面吧！</h1>
+    <p>点地面，它会一跳一跳地蹦过去；点草丛，它会俯下身，把里面的蚯蚓往外拽。</p>
+    <p>拽的时候按住鼠标左键或<b>空格</b>，让判定线停在绿色范围里，进度条才会涨。<b>进度条全空两秒，蚯蚓就钻回去了。</b></p>
+    <button class="btn" id="btnStart" type="button">关闭</button>
+  </div>
+</div>
+
+<!-- 科普 -->
+<div class="mask" id="science">
+  <div class="panel">
+    <div class="kicker">第一条蚯蚓 · 小科普</div>
+    <h2>乌鸫吃什么？</h2>
+    <p>乌鸫（<span style="font-style:italic">Turdus merula</span>）
+    </b>乌鸫是杂食性鸟类，食谱随季节变化。春夏最爱在草地、花坛里找蚯蚓、昆虫和幼虫；秋冬果实多了，就吃浆果、樟树籽等。它常在地面蹦跳几下，突然停住歪头倾听，那是在判断土里有没有蚯蚓。城市公园、校园绿地和居民区都能见到它，人类身边的小虫和果子，也是它日常菜单的一部分。</p>
+    <button class="btn" id="btnScience" type="button">知道了</button>
+  </div>
+</div>
+
+<!-- 结算 -->
+<div class="mask" id="endPanel">
+  <div class="panel">
+    <div class="kicker">五条蚯蚓 · 一碗面</div>
+    <h2 id="endTitle"></h2>
+    <div class="divider"></div>
+    <!-- 结算页科普（临时测试文案） -->
+    <div class="sciNote">
+      <div class="kicker">认识乌鸫</div>
+      <h2>黑衣歌手的小秘密</h2>
+      </b>乌鸫通体乌黑，嘴却亮黄，因此常被误认成乌鸦。其实它是鸫科成员，鸣声婉转多变，还能模仿其他鸟叫，甚至是城市里的汽笛声和电动车的叫声。幼鸟羽毛带斑点，长大后才换上“黑衣”。繁殖季的雄乌鸫爱从清晨唱到黄昏，是城市清晨最熟悉的鸟鸣之一。下次听到婉转歌声，不妨抬头找找这位黑衣歌手。</p>
+    </div>
+    <div id="achList"></div>
+    <button class="btn" id="btnRestart" type="button">再下一碗</button>
+  </div>
+</div>
+
+<script type="module">
+// three.js 走 jsDelivr，一个镜像不通就换下一个
+const THREE = await (async () => {
+  const urls = [
+    "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "https://fastly.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js"
+  ];
+  for (const src of urls) {
+    try {
+      return await Promise.race([
+        import(src),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 6000))
+      ]);
+    } catch (err) { /* 换下一个镜像 */ }
+  }
+  return null;
+})();
+if (!THREE) throw new Error("three.js 加载失败");
+
+/* ---------- 贴图素材（textures/ 里的原图，走托管地址，file:// 下也不会被判跨域） ---------- */
+const TEX_LAND = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/OkVdbpnPLoUMqWxokvZcUsM6nvh";
+const TEX_BIRD = "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WNxWbiTEsoF0WuxAaugcBDtcn0e";
+
+function loadImage(url, timeout = 9000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    setTimeout(() => finish(null), timeout);
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => finish(im.naturalWidth ? im : null);
+    im.onerror = () => finish(null);
+    im.src = url;
+  });
+}
+
+const [landImg, birdImg] = await Promise.all([loadImage(TEX_LAND), loadImage(TEX_BIRD)]);
+/* 乌鸫照片（1953×1134）里各部位取样的范围，都取在不含白色背景的位置 */
+const BIRD_CROPS = {
+  plumage: { x: 824, y: 380, w: 240, h: 240 },   // 胸腹软羽
+  wing: { x: 1000, y: 372, w: 300, h: 260 },    // 翼上覆羽
+  nape: { x: 700, y: 94, w: 170, h: 150 },      // 眼后到颈侧
+  tail: { x: 1480, y: 690, w: 120, h: 100 }     // 尾羽根部
+};
+
+/* ==========================================================================
+   一、共享工具与乌鸫建模（沿用工作目录 run-blackbird.html + blackbird.js 的模型）
+   ========================================================================== */
+const GROUND_SIZE = 44;
+const GROUND_TOP = 0.16;
+const TARGET_COUNT = 5;          // 抓满这条数就结算
+const BODY_TILT = -THREE.MathUtils.degToRad(30);
+const LEG_BASE_X = -THREE.MathUtils.degToRad(25);
+const PECK_TILT = 0.76;
+
+function toon(hex, opts = {}) { return new THREE.MeshToonMaterial({ color: hex, ...opts }); }
+function pbr(hex, roughness = 0.6, metalness = 0.05, opts = {}) {
+  return new THREE.MeshStandardMaterial({ color: hex, roughness, metalness, ...opts });
+}
+function blob(rx, ry, rz, material, detail = 2, wobble = 0.05) {
+  const g = new THREE.IcosahedronGeometry(1, detail);
+  if (wobble) {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      const n = 1 + wobble * Math.sin(x * 6.3 + z * 2.7) * Math.cos(y * 5.1 - z * 3.3);
+      p.setXYZ(i, x * n, y * n, z * n);
+    }
+    g.computeVertexNormals();
+  }
+  const m = new THREE.Mesh(g, material);
+  m.scale.set(rx, ry, rz);
+  return m;
+}
+function cone(r, h, material, seg = 10) {
+  return new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), material);
+}
+function cyl(rt, rb, h, material, seg = 10) {
+  return new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), material);
+}
+function box(w, h, d, material) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material); }
+function shadow(root, cast = true, receive = true) {
+  if (!root) return;
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = cast; o.receiveShadow = receive; } });
+}
+
+/* ---------- 从乌鸫照片里裁一块羽片当贴图 ---------- */
+// 照片整体很暗、还带高光，直接贴会一块块发亮；
+// 这里把亮度拉到统一水平再压掉对比，只留下细羽的明暗起伏当"质感"。
+function flattenDetail(g, W, H) {
+  let d;
+  try { d = g.getImageData(0, 0, W, H); } catch (err) { return; }
+  const p = d.data, n = p.length / 4;
+  let sum = 0;
+  for (let i = 0; i < p.length; i += 4) sum += (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) / 255;
+  const avg = Math.max(0.02, sum / n);
+  const k = 0.82 / avg;                 // 先归一到 0.82
+  const gain = 0.42, lo = 0.46, hi = 1.0;
+  for (let i = 0; i < p.length; i += 4) {
+    for (let ch = 0; ch < 3; ch++) {
+      let v = (p[i + ch] / 255) * k;
+      v = 0.82 + (v - 0.82) * gain;
+      v = v < lo ? lo : v > hi ? hi : v;
+      p[i + ch] = v * 255;
+    }
+  }
+  g.putImageData(d, 0, 0);
+}
+
+function cropCanvas(img, crop, outW, outH, opts = {}) {
+  const { tiles = 1, rotate = false, detail = true } = opts;
+  const c = document.createElement("canvas");
+  c.width = outW; c.height = outH;
+  const g = c.getContext("2d");
+  if (rotate) {
+    // 竖着拼：每段是正方形，画面内容旋转 90°，让照片里的羽轴顺着贴图的 V 轴
+    const seg = crop.h / tiles;
+    for (let i = 0; i < tiles; i++) {
+      g.save();
+      g.translate(0, (i + 1) * (outH / tiles));
+      g.rotate(-Math.PI / 2);
+      g.drawImage(img, crop.x, crop.y + i * seg, crop.w, seg, 0, 0, outH / tiles, outW);
+      g.restore();
+    }
+  } else {
+    const cw = outW / tiles, ch = outH / tiles;
+    for (let iy = 0; iy < tiles; iy++) {
+      for (let ix = 0; ix < tiles; ix++) {
+        g.drawImage(img, crop.x, crop.y, crop.w, crop.h, ix * cw, iy * ch, cw, ch);
+      }
+    }
+  }
+  if (detail) {
+    flattenDetail(g, outW, outH);
+    // 再把整块压到乌鸫该有的深色上，材质就能保持纯白，
+    // 头部的眼圈是压暗之后才画的，所以不会被一起压没
+    g.globalCompositeOperation = "multiply";
+    g.fillStyle = "#222227";
+    g.fillRect(0, 0, outW, outH);
+    g.globalCompositeOperation = "source-over";
+  }
+  return c;
+}
+
+function texFromCanvas(cv, repX = 1, repY = 1) {
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repX, repY);
+  t.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+/* ---------- 头部贴图：黑羽 + 黄眼圈 + 瞳孔高光 ---------- */
+function makeBlackbirdHeadTexture(baseHex = 0x17171a, ringHex = 0xf2c230, eyeHex = 0x08080a, baseImg = null) {
+  const W = 2048, H = 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  const css = (hex) => "#" + ((hex >>> 0) & 0xffffff).toString(16).padStart(6, "0");
+
+  if (baseImg) {
+    // 用照片里枕部 / 颈背的羽片平铺打底
+    const tile = cropCanvas(baseImg, BIRD_CROPS.nape, 512, 512);
+    for (let iy = 0; iy < H / 256; iy++) {
+      for (let ix = 0; ix < W / 256; ix++) ctx.drawImage(tile, ix * 256, iy * 256);
+    }
+  } else {
+    ctx.fillStyle = css(baseHex);
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2600; i++) {
+      const a = Math.random() * 0.05;
+      ctx.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a * 1.4})`;
+      ctx.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 6, 1 + Math.random() * 2);
+    }
+  }
+
+  const eyeY = H * 0.455;
+  const eyeXs = [W * (0.25 - 0.178), W * (0.25 + 0.178)];
+  eyeXs.forEach((ex) => {
+    ctx.fillStyle = css(ringHex);
+    ctx.beginPath(); ctx.arc(ex, eyeY, 60, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#2a2112";
+    ctx.beginPath(); ctx.arc(ex, eyeY, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = css(eyeHex);
+    ctx.beginPath(); ctx.arc(ex, eyeY, 43, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.88)";
+    ctx.beginPath(); ctx.arc(ex - 13, eyeY - 15, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.32)";
+    ctx.beginPath(); ctx.arc(ex + 14, eyeY + 13, 5, 0, Math.PI * 2); ctx.fill();
+  });
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/* ---------- 翅膀贴图 ---------- */
+function makeBlackbirdWingTexture(baseHex = 0x17171a, wingImg = null) {
+  const baseCss = "#" + ((baseHex >>> 0) & 0xffffff).toString(16).padStart(6, "0");
+  const W = 512, H = 1024;
+
+  if (wingImg) {
+    // 照片的翼上覆羽，旋转 90° 让飞羽排布顺着翼长方向
+    const cv = cropCanvas(wingImg, BIRD_CROPS.wing, W, H, { tiles: 2, rotate: true });
+    const texture = new THREE.CanvasTexture(cv);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.anisotropy = renderer && renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+
+  const base = ctx.createLinearGradient(0, 0, W, H);
+  base.addColorStop(0, "#1d1d21");
+  base.addColorStop(0.48, baseCss);
+  base.addColorStop(1, "#111114");
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 1400; i++) {
+    const a = Math.random() * 0.045;
+    ctx.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a * 1.4})`;
+    ctx.fillRect(Math.random() * W, Math.random() * H, 1 + Math.random() * 3, 4 + Math.random() * 14);
+  }
+  for (let i = 0; i < 26; i++) {
+    const x = (i + 0.5) * W / 26 + (Math.random() - 0.5) * 12;
+    const wiggle = (Math.random() - 0.5) * 24;
+    ctx.beginPath();
+    ctx.moveTo(x, -20);
+    ctx.bezierCurveTo(x + wiggle * 0.35, H * 0.32, x - wiggle * 0.25, H * 0.68, x + wiggle, H + 20);
+    ctx.strokeStyle = i % 2 ? "rgba(112,108,116,.15)" : "rgba(0,0,0,.24)";
+    ctx.lineWidth = i % 3 === 0 ? 4.5 : 2.2;
+    ctx.lineCap = "round";
+    ctx.stroke();
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/* ---------- 收拢翅膀的薄片轮廓 ---------- */
+function makeBlackbirdWingGeometry() {
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.17, 0.105);
+  shape.bezierCurveTo(-0.03, 0.175, 0.28, 0.135, 0.50, 0.025);
+  shape.bezierCurveTo(0.585, -0.020, 0.565, -0.085, 0.475, -0.125);
+  shape.bezierCurveTo(0.250, -0.215, -0.060, -0.185, -0.185, -0.090);
+  shape.bezierCurveTo(-0.235, -0.020, -0.225, 0.060, -0.17, 0.105);
+
+  const depth = 0.030;
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth, steps: 1, bevelEnabled: true,
+    bevelThickness: 0.010, bevelSize: 0.010, bevelSegments: 2, curveSegments: 18
+  });
+  geometry.translate(0, 0, -depth / 2);
+
+  geometry.computeBoundingBox();
+  const bb = geometry.boundingBox;
+  const sx = bb.max.x - bb.min.x || 1;
+  const sy = bb.max.y - bb.min.y || 1;
+  const pos = geometry.attributes.position;
+  const uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const u = (pos.getY(i) - bb.min.y) / sy;
+    const v = (pos.getX(i) - bb.min.x) / sx;
+    uv.setXY(i, u, v);
+  }
+  uv.needsUpdate = true;
+  geometry.rotateY(Math.PI / 2);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/* ---------- 乌鸫本体 ---------- */
+function standardBird(cfg) {
+  const {
+    bodyHex = 0x17171a, wingHex = 0x17171a, bellyHex = 0x17171a,
+    headHex = 0x17171a, beakHex = 0xf0a820, legHex = 0xd9a63a,
+    tailHex = 0x17171a, eyeHex = 0x08080a, eyeRingHex = 0xf2c230,
+    lowerBeakHex = 0xd18418, scale = 1, photo = null
+  } = cfg || {};
+  const headTexture = makeBlackbirdHeadTexture(bodyHex, eyeRingHex, eyeHex, photo);
+  const wingTexture = makeBlackbirdWingTexture(bodyHex, photo);
+  // 躯干、尾羽也取照片里的羽片
+  const bodyTexture = photo ? texFromCanvas(cropCanvas(photo, BIRD_CROPS.plumage, 512, 512), 2, 2) : null;
+  const tailTexture = photo ? texFromCanvas(cropCanvas(photo, BIRD_CROPS.tail, 256, 256), 2, 1) : null;
+  const M = {
+    body: bodyTexture ? toon(0xffffff, { map: bodyTexture }) : toon(bodyHex),
+    breast: toon(bellyHex),
+    wing: wingTexture ? toon(0xffffff, { map: wingTexture, side: THREE.DoubleSide })
+                      : toon(wingHex, { side: THREE.DoubleSide }),
+    wingCover: toon(0x202026),
+    wingDark: toon(0x0f0f12),
+    head: headTexture ? toon(0xffffff, { map: headTexture }) : toon(headHex),
+    beak: toon(beakHex),
+    lowerBeak: toon(lowerBeakHex),
+    leg: toon(legHex),
+    tail: tailTexture ? toon(0xffffff, { map: tailTexture }) : toon(tailHex),
+    eye: toon(eyeHex),
+    eyeRing: toon(eyeRingHex),
+    claw: toon(0xa8761f)
+  };
+  const group = new THREE.Group();
+
+  const BODY_CENTER_Y = 0.70;
+  const BODY_RX = 0.27, BODY_RY = 0.34, BODY_RZ = 0.58;
+
+  const body = new THREE.Group();
+  body.position.set(0, BODY_CENTER_Y, 0);
+  body.rotation.x = BODY_TILT;
+
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 56, 36), M.body);
+  torso.scale.set(BODY_RX, BODY_RY, BODY_RZ);
+  body.add(torso);
+
+  const neck = cyl(0.190, 0.215, 0.38, M.body, 28);
+  neck.position.set(0, 0.152, BODY_RZ * 0.798);
+  neck.rotation.x = 0.58;
+  body.add(neck);
+
+  const head = new THREE.Group();
+  head.position.set(0, 0.320, BODY_RZ * 1.12);
+  head.rotation.x = -BODY_TILT;
+
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), M.head);
+  skull.scale.set(0.232, 0.238, 0.248);
+  head.add(skull);
+
+  const beakGroup = new THREE.Group();
+  beakGroup.scale.setScalar(1.22);
+  head.add(beakGroup);
+
+  // 喙略略上扬：乌鸫的嘴是直出、微微朝上的，向下垂会显得喙太软
+  const BEAK_UP = 0.075;
+  const upperBeak = cone(0.053, 0.355, M.beak, 12);
+  upperBeak.rotation.x = Math.PI / 2 - BEAK_UP;
+  upperBeak.scale.z = 0.56;
+  upperBeak.position.set(0, -0.002, 0.282);
+  beakGroup.add(upperBeak);
+
+  const lowerBeak = cone(0.035, 0.27, M.lowerBeak, 10);
+  lowerBeak.rotation.x = Math.PI / 2 - BEAK_UP * 0.35;
+  lowerBeak.scale.z = 0.44;
+  lowerBeak.position.set(0, -0.036, 0.246);
+  beakGroup.add(lowerBeak);
+
+  const mouthLine = box(0.011, 0.009, 0.235, M.wingDark);
+  mouthLine.rotation.x = -BEAK_UP * 0.55;
+  mouthLine.position.set(0, -0.026, 0.262);
+  beakGroup.add(mouthLine);
+
+  const eyeL = new THREE.Object3D();
+  const eyeR = new THREE.Object3D();
+  head.add(eyeL); head.add(eyeR);
+  body.add(head);
+  group.add(body);
+
+  const wingGeometry = makeBlackbirdWingGeometry();
+  function makeWing(sign) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sign * 0.245, 0.075, 0.020);
+    const main = new THREE.Mesh(wingGeometry, M.wing);
+    main.position.set(sign * 0.018, -0.030, -0.030);
+    main.rotation.set(-0.04, 0, sign * 0.075);
+    pivot.add(main);
+    return pivot;
+  }
+  const wingL = makeWing(1), wingR = makeWing(-1);
+  body.add(wingL); body.add(wingR);
+
+  function makeFoot(sign) {
+    const hipLocal = new THREE.Vector3(sign * 0.115, -BODY_RY * 0.68, -BODY_RZ * 0.30);
+    hipLocal.applyEuler(body.rotation).add(body.position);
+
+    const g = new THREE.Group();
+    g.position.copy(hipLocal);
+    g.userData.baseY = hipLocal.y;
+
+    const ankleY = 0.035;
+    const verticalDrop = Math.max(0.24, hipLocal.y - ankleY);
+    const legLength = verticalDrop / Math.cos(Math.abs(LEG_BASE_X));
+    g.userData.legLength = legLength;
+
+    const thighLength = Math.min(0.22, legLength * 0.42);
+    const thigh = cyl(0.032, 0.043, thighLength, M.body, 8);
+    thigh.position.y = -thighLength / 2;
+    g.add(thigh);
+
+    const shank = cyl(0.013, 0.018, legLength, M.leg, 7);
+    shank.position.y = -legLength / 2;
+    g.add(shank);
+
+    const ankle = blob(0.022, 0.022, 0.022, M.leg, 1, 0);
+    ankle.position.y = -legLength;
+    g.add(ankle);
+
+    const toeRig = new THREE.Group();
+    toeRig.position.y = -legLength;
+    toeRig.rotation.x = -LEG_BASE_X;
+    g.userData.toeRig = toeRig;
+    g.add(toeRig);
+
+    function addToe(angleY, length, radius) {
+      const toePivot = new THREE.Group();
+      toePivot.rotation.y = angleY;
+      const toe = cyl(radius * 0.65, radius, length, M.leg, 6);
+      toe.rotation.x = Math.PI / 2;
+      toe.position.z = length / 2;
+      toePivot.add(toe);
+      const claw = cone(radius * 1.25, 0.050, M.claw, 6);
+      claw.rotation.x = Math.PI / 2;
+      claw.position.set(0, -0.004, length + 0.018);
+      toePivot.add(claw);
+      toeRig.add(toePivot);
+    }
+    addToe(0, 0.205, 0.012);
+    addToe(0.42, 0.175, 0.011);
+    addToe(-0.42, 0.175, 0.011);
+    addToe(Math.PI + sign * 0.10, 0.125, 0.010);
+    return g;
+  }
+  const footL = makeFoot(1), footR = makeFoot(-1);
+  group.add(footL); group.add(footR);
+
+  const tail = new THREE.Group();
+  tail.position.set(0, 0.01, -BODY_RZ * 0.94);
+  for (let i = -2; i <= 2; i++) {
+    const feather = blob(0.052 - Math.abs(i) * 0.004, 0.018, 0.325 - Math.abs(i) * 0.012, M.tail, 2, 0.018);
+    feather.position.set(i * 0.045, -Math.abs(i) * 0.006, -0.29);
+    feather.rotation.set(0.07, i * 0.045, 0);
+    tail.add(feather);
+  }
+  body.add(tail);
+
+  group.scale.setScalar(scale);
+  shadow(group, true, true);
+  return { group, body, head, wingL, wingR, footL, footR, tail, eyeL, eyeR, materials: M };
+}
+
+/* ---------- 弧形草叶 ---------- */
+function bladeGeometry(bend, twist = 0.9, baseW = 0.105, seg = 6) {
+  const pos = [], col = [], uv = [], idx = [];
+  for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
+    const y = t;
+    const cz = bend * t * t;
+    const w = baseW * Math.pow(1 - t, 0.70) + 0.005;
+    const phi = twist * t;
+    const dx = Math.cos(phi), dz = Math.sin(phi);
+    pos.push(-w * dx, y, cz - w * dz, w * dx, y, cz + w * dz);
+    const c = 0.52 + 0.48 * t;
+    col.push(c, c, c, c, c, c);
+    uv.push(0, t, 1, t);
+  }
+  for (let i = 0; i < seg; i++) {
+    const a = i * 2;
+    idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/* ---------- 轨道相机（沿用原工程的手感，灵敏度略降便于点选地面） ---------- */
+function makeOrbitCamera(camera, dom, opts = {}) {
+  const {
+    yawSens = 1.1, pitchSens = 0.55, pitchBase = 0.5,
+    pitchMin = -0.2, pitchMax = 1.2, distMin = 4, distMax = 24, distStart = 7.6
+  } = opts;
+  let yaw = 0, pitch = pitchBase, dist = distStart;
+  let tYaw = 0, tPitch = pitchBase;
+  let inCanvas = false, dragging = false;
+  const _v = new THREE.Vector3();
+
+  const onMove = (e) => {
+    inCanvas = true;
+    if (dragging) return;
+    const r = dom.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+    const ny = -((e.clientY - r.top) / r.height) * 2 + 1;
+    tYaw = -nx * yawSens;
+    tPitch = Math.max(pitchMin, Math.min(pitchMax, pitchBase - ny * pitchSens));
+  };
+  const onLeave = () => { inCanvas = false; };
+  const onWheel = (e) => {
+    e.preventDefault();
+    dist = Math.max(distMin, Math.min(distMax, dist + Math.sign(e.deltaY) * 1.1));
+  };
+  dom.addEventListener("pointermove", onMove);
+  dom.addEventListener("pointerleave", onLeave);
+  dom.addEventListener("wheel", onWheel, { passive: false });
+
+  return {
+    update(dt, target) {
+      if (!inCanvas) {
+        tYaw += (0 - tYaw) * Math.min(1, dt * 2);
+        tPitch += (pitchBase - tPitch) * Math.min(1, dt * 2);
+      }
+      yaw += (tYaw - yaw) * (1 - Math.exp(-dt * 5));
+      pitch += (tPitch - pitch) * (1 - Math.exp(-dt * 5));
+      const cp = Math.cos(pitch), sp = Math.sin(pitch);
+      _v.set(target.x + dist * cp * Math.sin(yaw), Math.max(0.4, target.y + dist * sp), target.z + dist * cp * Math.cos(yaw));
+      camera.position.lerp(_v, 1 - Math.exp(-dt * 6));
+      camera.lookAt(target);
+    },
+    setDragging(v) { dragging = v; },
+    setDistance(d) { dist = Math.max(distMin, Math.min(distMax, d)); }
+  };
+}
+
+/* ==========================================================================
+   二、场景外壳（沿用原工程的灯光 / 渲染 / 键盘）
+   ========================================================================== */
+const container = document.getElementById("game");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fb7cd);
+scene.fog = new THREE.Fog(0x8fb7cd, 20, 66);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 220);
+camera.position.set(0, 6, 13);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xbcd6e8, 0.5));
+const hemi = new THREE.HemisphereLight(0xd8ecff, 0x6d7f45, 0.55);
+hemi.position.set(0, 40, 0);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff3d6, 1.6);
+sun.position.set(-22, 32, 16);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.03;
+sun.shadow.camera.left = -26;
+sun.shadow.camera.right = 26;
+sun.shadow.camera.top = 26;
+sun.shadow.camera.bottom = -26;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 110;
+sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun);
+sun.target.position.set(0, 0, 0);
+scene.add(sun.target);
+
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+/* ==========================================================================
+   三、地面 / 草丛 / 乌鸫
+   ========================================================================== */
+/* ---------- 草地贴图：直接用 textures/land3.png ---------- */
+function makeLandTexture() {
+  if (!landImg) return makeTurfTexture();     // 取不到图就退回程序化草皮
+  const tex = new THREE.Texture(landImg);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.anisotropy = renderer.capabilities ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeTurfTexture() {
+  const S = 512;
+  const c = document.createElement("canvas");
+  c.width = S; c.height = S;
+  const g = c.getContext("2d");
+  g.fillStyle = "#7fa353";
+  g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    const l = 3 + Math.random() * 9;
+    g.strokeStyle = Math.random() < 0.5
+      ? `rgba(92,124,58,${0.15 + Math.random() * 0.3})`
+      : `rgba(168,196,116,${0.12 + Math.random() * 0.28})`;
+    g.lineWidth = 1 + Math.random() * 1.6;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (Math.random() - 0.5) * 3, y - l);
+    g.stroke();
+  }
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = `rgba(70,100,50,${0.05 + Math.random() * 0.07})`;
+    g.beginPath();
+    g.ellipse(Math.random() * S, Math.random() * S, 20 + Math.random() * 60, 14 + Math.random() * 40, Math.random() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(7, 7);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+  return tex;
+}
+
+const slab = new THREE.Mesh(
+  new THREE.BoxGeometry(GROUND_SIZE, 1.1, GROUND_SIZE),
+  [
+    toon(0x5d8a34), toon(0x5d8a34),
+    new THREE.MeshStandardMaterial({ map: makeLandTexture(), roughness: 1, metalness: 0 }),
+    toon(0x6e5c38), toon(0x5d8a34), toon(0x5d8a34)
+  ]
+);
+slab.position.y = GROUND_TOP - 0.55;
+slab.receiveShadow = true;
+scene.add(slab);
+
+const TUFT_R = 1.05;
+const tufts = [];
+const tuftSpots = [];
+const bladeTints = [0x4f8230, 0x5d9335, 0x6ba23e, 0x7aac48];
+const bladeMats = bladeTints.map((hex) => new THREE.MeshStandardMaterial({
+  color: hex, roughness: 0.82, metalness: 0.0, vertexColors: true, side: THREE.DoubleSide
+}));
+const bladeGeos = [0.30, 0.55, 0.85, 1.20, 1.55].map((b) => bladeGeometry(b, 0.85 + b * 0.25, 0.105));
+
+for (let i = 0; i < 14; i++) {
+  let x = 0, z = 0, tries = 0;
+  do {
+    const ang = Math.random() * Math.PI * 2;
+    const rr = Math.sqrt(Math.random()) * 13.2;
+    x = Math.cos(ang) * rr;
+    z = Math.sin(ang) * rr - 1.2;
+    tries++;
+  } while (tries < 80 && (tuftSpots.some((p) => Math.hypot(p.x - x, p.z - z) < 4.5)
+    || Math.hypot(x, z - 6) < 2.8));
+  tuftSpots.push({ x, z });
+
+  const tuft = new THREE.Group();
+  tuft.position.set(x, GROUND_TOP, z);
+
+  for (let k = 0; k < 36; k++) {
+    const ang = Math.random() * Math.PI * 2;
+    const rNorm = Math.pow(Math.random(), 0.65);
+    const rad = rNorm * TUFT_R;
+    const h = (0.85 + Math.random() * 0.55) * (1.45 - 0.45 * rNorm);
+    const gi = Math.min(bladeGeos.length - 1, Math.floor(Math.random() * bladeGeos.length));
+    const mesh = new THREE.Mesh(bladeGeos[gi], bladeMats[k % bladeMats.length]);
+    mesh.scale.set(0.95 + Math.random() * 0.7, h, h);
+    mesh.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+    mesh.rotation.y = Math.PI / 2 - ang + (Math.random() - 0.5) * 0.6;
+    mesh.castShadow = true;
+    tuft.add(mesh);
+  }
+  for (let k = 0; k < 8; k++) {
+    const ang = Math.random() * Math.PI * 2;
+    const rad = Math.random() * TUFT_R * 0.55;
+    const mesh = new THREE.Mesh(bladeGeos[0], bladeMats[k % bladeMats.length]);
+    mesh.scale.set(1.4, 0.45 + Math.random() * 0.25, 0.45 + Math.random() * 0.25);
+    mesh.position.set(Math.cos(ang) * rad, 0, Math.sin(ang) * rad);
+    mesh.rotation.y = Math.PI / 2 - ang + (Math.random() - 0.5) * 1.2;
+    mesh.castShadow = true;
+    tuft.add(mesh);
+  }
+
+  scene.add(tuft);
+  tufts.push({ group: tuft, x, z, radius: TUFT_R, shake: 0 });
+}
+
+const bird = standardBird({
+  bodyHex: 0x17171a, wingHex: 0x17171a, bellyHex: 0x17171a,
+  headHex: 0x17171a, beakHex: 0xe8a326, legHex: 0xd9a63a,
+  tailHex: 0x17171a, eyeHex: 0x0d0d0d, scale: 1.3, photo: birdImg
+});
+scene.add(bird.group);
+
+const birdPos = new THREE.Vector3(0, GROUND_TOP, 6);
+let birdYaw = 0;
+bird.group.position.copy(birdPos);
+bird.group.rotation.y = birdYaw;
+
+const camCtl = makeOrbitCamera(camera, renderer.domElement, {
+  yawSens: 1.1, pitchSens: 0.35, pitchBase: 0.55,
+  pitchMin: 0.18, pitchMax: 1.0, distMin: 4, distMax: 22, distStart: 6.6
+});
+
+/* ==========================================================================
+   四、玩法状态
+   ========================================================================== */
+const state = {
+  phase: "welcome",     // welcome | idle | hop | approach | peck | fishing | success | fail | end
+  caught: 0,
+  longest: 0,
+  fails: 0,             // 内部统计，不显示
+  wormSeen: false,
+  target: null
+};
+
+const hop = {
+  on: false,
+  from: new THREE.Vector3(),
+  to: new THREE.Vector3(),
+  t: 0, dur: 0.32, arc: 0.45
+};
+let hopQueue = [];
+let onArrive = null;
+
+const fish = {
+  progress: 0.45, indicator: 0.5, vel: 0,
+  zoneC: 0.5, zoneW: 0.27, zoneTarget: 0.5, zoneTimer: 0,
+  empty: 0, hold: false, touched: false, active: false
+};
+
+let tiltNow = BODY_TILT;
+let tiltTarget = BODY_TILT;
+let peckTimer = 0;
+let wormMesh = null;
+
+const dom = {
+  hudLongest: document.getElementById("hudLongest"),
+  hudCount: document.getElementById("hudCount"),
+  tip: document.getElementById("tip"),
+  bubble: document.getElementById("bubble"),
+  bubbleText: document.getElementById("bubbleText"),
+  panel: document.getElementById("fishPanel"),
+  prog: document.getElementById("progFill"),
+  jzone: document.getElementById("jzone"),
+  jind: document.getElementById("jind"),
+  welcome: document.getElementById("welcome"),
+  science: document.getElementById("science"),
+  end: document.getElementById("endPanel"),
+  endTitle: document.getElementById("endTitle"),
+  achList: document.getElementById("achList")
+};
+
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+/* ---------- 跳跃 ---------- */
+function planPath(tx, tz) {
+  hopQueue = [];
+  const dist = Math.hypot(tx - birdPos.x, tz - birdPos.z);
+  if (dist < 0.02) return;
+  const step = 1.45;
+  const n = Math.max(1, Math.round(dist / step));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    hopQueue.push({
+      x: birdPos.x + (tx - birdPos.x) * t,
+      z: birdPos.z + (tz - birdPos.z) * t
+    });
+  }
+}
+
+function startNextHop() {
+  if (!hopQueue.length) return false;
+  const to = hopQueue.shift();
+  hop.from.copy(birdPos);
+  hop.to.set(to.x, GROUND_TOP, to.z);
+  hop.t = 0;
+  const d = Math.hypot(to.x - birdPos.x, to.z - birdPos.z);
+  hop.dur = THREE.MathUtils.clamp(0.2 + d * 0.1, 0.2, 0.34);
+  hop.arc = 0.3 + d * 0.18;
+  hop.on = true;
+  if (d > 0.01) birdYaw = Math.atan2(to.x - birdPos.x, to.z - birdPos.z);
+  bird.group.rotation.y = birdYaw;
+  return true;
+}
+
+function updateHop(dt) {
+  if (hop.on) {
+    hop.t += dt / hop.dur;
+    if (hop.t >= 1) {
+      birdPos.set(hop.to.x, GROUND_TOP, hop.to.z);
+      hop.on = false;
+      if (!hopQueue.length && onArrive) {
+        const f = onArrive;
+        onArrive = null;
+        f();
+      }
+    } else {
+      birdPos.lerpVectors(hop.from, hop.to, hop.t);
+      birdPos.y = GROUND_TOP + Math.sin(Math.PI * hop.t) * hop.arc;
+    }
+  } else if (hopQueue.length) {
+    startNextHop();
+  }
+}
+
+/* ---------- 拾取 ---------- */
+function pointerNDC(e) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  ndc.set(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1
+  );
+  return ndc;
+}
+
+const _tv = new THREE.Vector3();
+// 草叶是薄片，远处射线经常从叶缝里穿过去，补一层屏幕距离判定
+function tuftNearScreen(cx, cy, maxPx = 30) {
+  let best = null, bd = maxPx;
+  for (const t of tufts) {
+    _tv.set(t.x, GROUND_TOP + 0.6, t.z).project(camera);
+    const sx = (_tv.x * 0.5 + 0.5) * window.innerWidth;
+    const sy = (-_tv.y * 0.5 + 0.5) * window.innerHeight;
+    if (_tv.z > 1) continue;
+    const d = Math.hypot(sx - cx, sy - cy);
+    if (d < bd) { bd = d; best = t; }
+  }
+  return best;
+}
+
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (state.phase === "fishing") { holdOn(); return; }
+  if (state.phase !== "idle" && state.phase !== "hop") return;
+
+  raycaster.setFromCamera(pointerNDC(e), camera);
+
+  const hitTufts = raycaster.intersectObjects(tufts.map(t => t.group), true);
+  if (hitTufts.length) {
+    let o = hitTufts[0].object;
+    while (o.parent && !tufts.some(t => t.group === o)) o = o.parent;
+    const tuft = tufts.find(t => t.group === o);
+    if (tuft) { approachTuft(tuft); return; }
+  }
+
+  const nearScreen = tuftNearScreen(e.clientX, e.clientY);
+  if (nearScreen) { approachTuft(nearScreen); return; }
+
+  const hitGround = raycaster.intersectObject(slab, false);
+  if (hitGround.length) {
+    const p = hitGround[0].point;
+    // 落点靠近草根也算选中草丛
+    let near = null, nd = 1e9;
+    for (const t of tufts) {
+      const d = Math.hypot(t.x - p.x, t.z - p.z);
+      if (d < t.radius + 0.85 && d < nd) { nd = d; near = t; }
+    }
+    if (near) { approachTuft(near); return; }
+
+    hopQueue = [];
+    planPath(
+      THREE.MathUtils.clamp(p.x, -GROUND_SIZE / 2 + 2, GROUND_SIZE / 2 - 2),
+      THREE.MathUtils.clamp(p.z, -GROUND_SIZE / 2 + 2, GROUND_SIZE / 2 - 2)
+    );
+    if (!hopQueue.length) return;            // 本来就站在这里
+    state.phase = "hop";
+    onArrive = () => { state.phase = "idle"; };
+  }
+});
+
+function approachTuft(t) {
+  state.phase = "approach";
+  state.target = t;
+  const dx = t.x - birdPos.x, dz = t.z - birdPos.z;
+  const len = Math.hypot(dx, dz) || 1;
+  const stand = t.radius + 0.5;
+  const tx = t.x - (dx / len) * stand;
+  const tz = t.z - (dz / len) * stand;
+  hopQueue = [];
+  planPath(tx, tz);
+  if (!hopQueue.length) { beginPeck(t); return; }   // 已经蹲在草丛边
+  onArrive = () => beginPeck(t);
+}
+
+function beginPeck(t) {
+  state.phase = "peck";
+  peckTimer = 0.55;
+  tiltTarget = PECK_TILT;
+  const dx = t.x - birdPos.x, dz = t.z - birdPos.z;
+  if (Math.hypot(dx, dz) > 0.01) birdYaw = Math.atan2(dx, dz);
+  bird.group.rotation.y = birdYaw;
+}
+
+/* ---------- 拉扯 ---------- */
+function startFishing(t) {
+  state.phase = "fishing";
+  fish.active = true;
+  fish.hold = false;
+  fish.touched = false;
+  fish.progress = 0.45;
+  fish.indicator = 0.5;
+  fish.vel = 0;
+  fish.empty = 0;
+  fish.zoneW = Math.max(0.155, 0.28 - state.caught * 0.012);
+  fish.zoneC = 0.5;
+  fish.zoneTarget = 0.5;
+  fish.zoneTimer = 0.4;
+  dom.panel.classList.add("show");
+  dom.panel.classList.remove("danger");
+  dom.tip.classList.add("hide");
+  syncFishUI();
+}
+
+function syncFishUI() {
+  dom.prog.style.width = (fish.progress * 100).toFixed(1) + "%";
+  dom.jzone.style.left = ((fish.zoneC - fish.zoneW / 2) * 100).toFixed(2) + "%";
+  dom.jzone.style.width = (fish.zoneW * 100).toFixed(2) + "%";
+  dom.jind.style.left = (fish.indicator * 100).toFixed(2) + "%";
+}
+
+function holdOn() {
+  if (state.phase !== "fishing") return;
+  if (!fish.touched) fish.vel = Math.max(fish.vel, 0.16);   // 按下的瞬间就动
+  fish.hold = true;
+  fish.touched = true;
+}
+function holdOff() {
+  if (!fish.hold) return;
+  fish.hold = false;
+  // 判定线贴到最右时，松手马上给一个向左的初速，不然会像黏在右端
+  if (fish.vel > -0.2) fish.vel = -0.2;
+}
+
+dom.panel.addEventListener("pointerdown", (e) => { e.preventDefault(); holdOn(); });
+window.addEventListener("pointerup", holdOff);
+window.addEventListener("pointercancel", holdOff);
+window.addEventListener("blur", holdOff);
+document.addEventListener("visibilitychange", () => { if (document.hidden) holdOff(); });
+// 指针已经抬起却没收到 pointerup 时，靠 pointermove 兜底松手
+window.addEventListener("pointermove", (e) => {
+  if (fish.hold && e.buttons === 0 && e.pointerType === "mouse") holdOff();
+}, true);
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+
+// 空格键也能拉
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" && e.key !== " ") return;
+  if (state.phase !== "fishing") return;
+  e.preventDefault();
+  if (!e.repeat) holdOn();
+});
+window.addEventListener("keyup", (e) => {
+  if (e.code !== "Space" && e.key !== " ") return;
+  if (state.phase === "fishing") e.preventDefault();
+  holdOff();
+});
+
+function updateFishing(dt) {
+  if (state.phase !== "fishing") return;
+
+  if (fish.touched) {
+    const tv = fish.hold ? 0.82 : -0.62;
+    fish.vel += (tv - fish.vel) * Math.min(1, dt * 8);
+    fish.indicator += fish.vel * dt;
+    if (fish.indicator <= 0) { fish.indicator = 0; if (fish.vel < 0) fish.vel = 0; }
+    if (fish.indicator >= 1) { fish.indicator = 1; if (fish.vel > 0) fish.vel = 0; }
+
+    fish.zoneTimer -= dt;
+    if (fish.zoneTimer <= 0) {
+      const pad = fish.zoneW / 2 + 0.03;
+      fish.zoneTarget = pad + Math.random() * (1 - pad * 2);
+      fish.zoneTimer = 0.45 + Math.random() * 0.6;
+    }
+    const zs = 0.40 + state.caught * 0.028;
+    fish.zoneC += THREE.MathUtils.clamp(fish.zoneTarget - fish.zoneC, -zs * dt, zs * dt);
+    const pad = fish.zoneW / 2 + 0.02;
+    fish.zoneC = THREE.MathUtils.clamp(fish.zoneC, pad, 1 - pad);
+
+    const inZone = Math.abs(fish.indicator - fish.zoneC) <= fish.zoneW / 2;
+    fish.progress += (inZone ? 0.52 : -0.4) * dt;
+    fish.progress = THREE.MathUtils.clamp(fish.progress, 0, 1);
+
+    if (fish.progress <= 0.0001) fish.empty += dt; else fish.empty = 0;
+    dom.panel.classList.toggle("danger", fish.empty > 0.7);
+  }
+
+  if (state.target) {
+    state.target.shake = Math.sin(elapsed * 18) * 0.05 * (0.3 + fish.progress);
+  }
+
+  syncFishUI();
+
+  if (fish.progress >= 1) return onSuccess();
+  if (fish.empty >= 2) return onFail();
+}
+
+function rollLength() {
+  let v, guard = 0;
+  do {
+    const u = Math.max(1e-9, Math.random());
+    const w = Math.max(1e-9, Math.random());
+    const g = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * w);
+    v = 12 + 6.5 * g;
+    guard++;
+  } while ((v < 0.5 || v > 30) && guard < 500);
+  return Math.round(THREE.MathUtils.clamp(v, 0.5, 30) * 10) / 10;
+}
+
+function onSuccess() {
+  fish.active = false;
+  fish.hold = false;
+  dom.panel.classList.remove("show", "danger");
+  if (state.target) state.target.shake = 0;
+
+  const cm = rollLength();
+  state.caught++;
+  state.longest = Math.max(state.longest, cm);
+  updateHUD();
+
+  state.phase = "success";
+  tiltTarget = BODY_TILT;
+
+  attachWorm(cm);
+  showBubble("蚯蚓长度：" + cm.toFixed(1) + " cm");
+
+  const sid = session;
+  window.setTimeout(() => {
+    if (sid !== session) return;
+    removeWorm();
+    hideBubble();
+    state.target = null;
+    if (state.caught >= TARGET_COUNT) { endGame(); return; }
+    state.phase = "idle";
+    if (!state.wormSeen) {
+      state.wormSeen = true;
+      dom.science.classList.add("show");
+    }
+  }, 2400);
+}
+
+function onFail() {
+  fish.active = false;
+  fish.hold = false;
+  dom.panel.classList.remove("show", "danger");
+  if (state.target) state.target.shake = 0;
+
+  state.fails++;                 // 只记不看
+  state.phase = "fail";
+  tiltTarget = BODY_TILT;
+
+  const sid = session;
+  window.setTimeout(() => {
+    if (sid !== session) return;
+    state.phase = "idle";
+    state.target = null;
+  }, 700);
+}
+
+/* ---------- 蚯蚓模型 ---------- */
+function attachWorm(cm) {
+  removeWorm();
+  const L = Math.max(0.06, cm * 0.055);
+  const pts = [];
+  const dropMax = 0.95;
+  const N = 10;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const travelled = L * t;
+    const drop = Math.min(travelled, dropMax);
+    const fwd = Math.max(0, travelled - dropMax);
+    pts.push(new THREE.Vector3(
+      Math.sin(t * 3.2) * 0.045,
+      -drop,
+      fwd * 0.9 + t * 0.06
+    ));
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const geo = new THREE.TubeGeometry(curve, 26, 0.042, 8, false);
+  const mat = new THREE.MeshStandardMaterial({ color: 0xb9735e, roughness: 0.55, metalness: 0.02 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.position.set(0, -0.02, 0.46);
+  bird.head.add(mesh);
+  wormMesh = mesh;
+}
+
+function removeWorm() {
+  if (!wormMesh) return;
+  bird.head.remove(wormMesh);
+  wormMesh.geometry.dispose();
+  wormMesh.material.dispose();
+  wormMesh = null;
+}
+
+/* ---------- 头顶气泡（3D 投影到屏幕） ---------- */
+const _wp = new THREE.Vector3();
+let bubbleOn = false;
+let bubbleTime = 0;
+
+function showBubble(text) {
+  dom.bubbleText.textContent = text;
+  bubbleOn = true;
+  bubbleTime = 0;
+  updateBubbleTransform(1);          // 先摆好位置，避免从左上角滑入
+  dom.bubble.classList.add("show");
+}
+function hideBubble() {
+  dom.bubble.classList.remove("show");
+  bubbleOn = false;
+}
+
+function updateBubbleTransform(pop) {
+  bird.group.updateMatrixWorld(true);
+  bird.head.getWorldPosition(_wp);
+  _wp.y += 0.55;
+  _wp.project(camera);
+  const x = (_wp.x * 0.5 + 0.5) * window.innerWidth;
+  const y = (-_wp.y * 0.5 + 0.5) * window.innerHeight;
+  const s = 0.9 + 0.1 * pop;
+  dom.bubble.style.transform =
+    `translate(-50%,-100%) translate(${x.toFixed(1)}px, ${(y - 8).toFixed(1)}px) scale(${s.toFixed(3)})`;
+}
+
+function updateBubble(dt) {
+  if (!bubbleOn) return;
+  bubbleTime += dt;
+  updateBubbleTransform(Math.min(1, bubbleTime / 0.2));
+}
+
+/* ---------- HUD / 结算 ---------- */
+function updateHUD() {
+  dom.hudLongest.textContent = state.longest > 0 ? state.longest.toFixed(1) : "—";
+  dom.hudCount.textContent = state.caught;
+}
+
+let session = 0;
+
+function endGame() {
+  state.phase = "end";
+  hideBubble();
+  removeWorm();
+
+  const L = state.longest;
+  dom.endTitle.innerHTML = "最长的乌鸫面竟然有 <em>" + L.toFixed(1) + "</em> cm长！";
+
+  const a1 = L >= 20;
+  const a2 = !a1 && state.fails === 0;
+
+  // 只摆已解锁的成就；一个都没拿到就显示一句提示
+  const got = [];
+  if (a1) got.push({ name: "乌鸫面大师", cond: "最长蚯蚓长度 ≥ 20 cm" });
+  if (a2) got.push({ name: "真正的强者从不抱怨运气", cond: "实力强劲，运气不详" });
+
+  dom.achList.innerHTML = got.length
+    ? got.map((a) =>
+        '<div class="ach on"><div class="badge">★</div><div>' +
+        '<div class="name">' + a.name + '</div>' +
+        '<div class="cond">' + a.cond + '</div>' +
+        '</div><div class="state">已达成</div></div>'
+      ).join("")
+    : '<div class="achNone">未解锁成就，再下一碗面试试吧</div>';
+
+  dom.end.classList.add("show");
+}
+
+document.getElementById("btnStart").addEventListener("click", () => {
+  dom.welcome.classList.remove("show");
+  state.phase = "idle";
+  dom.tip.classList.remove("hide");
+});
+document.getElementById("btnScience").addEventListener("click", () => {
+  dom.science.classList.remove("show");
+});
+document.getElementById("btnRestart").addEventListener("click", restart);
+
+function restart() {
+  session++;
+  state.caught = 0;
+  state.longest = 0;
+  state.fails = 0;
+  state.target = null;
+  state.wormSeen = false;
+  state.phase = "idle";
+
+  removeWorm();
+  hideBubble();
+  hop.on = false;
+  hopQueue = [];
+  onArrive = null;
+  birdPos.set(0, GROUND_TOP, 6);
+  birdYaw = 0;
+  bird.group.rotation.y = birdYaw;
+  tiltNow = BODY_TILT;
+  tiltTarget = BODY_TILT;
+
+  fish.active = false;
+  fish.hold = false;
+  dom.panel.classList.remove("show", "danger");
+  dom.end.classList.remove("show");
+
+  for (const t of tufts) {
+    t.shake = 0;
+    t.group.position.set(t.x, GROUND_TOP, t.z);
+  }
+
+  updateHUD();
+  dom.tip.classList.remove("hide");
+}
+
+/* ==========================================================================
+   五、主循环
+   ========================================================================== */
+let elapsed = 0;
+let last = performance.now();
+
+function smooth(t) { return t * t * (3 - 2 * t); }
+
+function updateKeysHop() {
+  if (state.phase !== "idle" || hop.on || hopQueue.length) return;
+  if (hopQueue.length) return;
+
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  dir.y = 0;
+  if (dir.lengthSq() < 1e-5) return;
+  dir.normalize();
+  const right = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
+
+  const mv = new THREE.Vector3();
+  if (keys["KeyW"] || keys["ArrowUp"]) mv.add(dir);
+  if (keys["KeyS"] || keys["ArrowDown"]) mv.sub(dir);
+  if (keys["KeyD"] || keys["ArrowRight"]) mv.add(right);
+  if (keys["KeyA"] || keys["ArrowLeft"]) mv.sub(right);
+  if (mv.lengthSq() === 0) return;
+
+  mv.normalize();
+  const tx = THREE.MathUtils.clamp(birdPos.x + mv.x * 1.0, -GROUND_SIZE / 2 + 2, GROUND_SIZE / 2 - 2);
+  const tz = THREE.MathUtils.clamp(birdPos.z + mv.z * 1.0, -GROUND_SIZE / 2 + 2, GROUND_SIZE / 2 - 2);
+  hopQueue = [{ x: tx, z: tz }];
+  state.target = null;
+}
+
+function updatePosture(dt) {
+  const pecking = state.phase === "peck" || state.phase === "fishing";
+
+  if (state.phase === "fishing") {
+    tiltNow = PECK_TILT + Math.sin(elapsed * 9) * 0.03;
+  } else {
+    tiltNow += (tiltTarget - tiltNow) * (1 - Math.exp(-dt * 9));
+  }
+  bird.body.rotation.x = tiltNow;
+
+  // 头：平时轻微张望，俯身时低下去
+  if (pecking) {
+    bird.head.rotation.x = -BODY_TILT - 0.12;
+    bird.head.rotation.y = 0;
+  } else {
+    bird.head.rotation.x = -BODY_TILT;
+    bird.head.rotation.y = Math.sin(elapsed * 0.7) * 0.16;
+  }
+
+  // 翅膀：俯身时微张保持平衡
+  const flap = hop.on ? Math.sin(Math.PI * hop.t) * 0.55 : Math.sin(elapsed * 2) * 0.04;
+  const spread = pecking ? 0.26 : 0.15;
+  bird.wingL.rotation.z = spread + flap;
+  bird.wingR.rotation.z = -spread - flap;
+
+  // 尾巴：俯身时翘起
+  bird.tail.rotation.x = pecking ? -0.18 : 0;
+
+  // 双腿：跳的时候收一下
+  const stride = hop.on ? Math.sin(Math.PI * hop.t) * 0.5 : 0;
+  const animateFoot = (foot, angle) => {
+    const ud = foot.userData || {};
+    const len = ud.legLength || 0;
+    foot.rotation.x = angle;
+    if (len && typeof ud.baseY === "number") {
+      foot.position.y = ud.baseY - len * Math.cos(LEG_BASE_X) + len * Math.cos(angle);
+    }
+    if (ud.toeRig) ud.toeRig.rotation.x = -angle;
+  };
+  animateFoot(bird.footL, LEG_BASE_X + stride);
+  animateFoot(bird.footR, LEG_BASE_X - stride);
+
+  bird.group.position.copy(birdPos);
+}
+
+function updateTufts(dt) {
+  for (const t of tufts) {
+    if (t.shake) {
+      t.group.position.y = GROUND_TOP + Math.abs(t.shake) * 0.6;
+      t.group.rotation.z = t.shake * 0.6;
+    } else if (t.group.position.y !== GROUND_TOP || t.group.rotation.z !== 0) {
+      t.group.position.y = GROUND_TOP;
+      t.group.rotation.z = 0;
+    }
+  }
+}
+
+function tick(now) {
+  let dt = (now - last) / 1000;
+  last = now;
+  dt = Math.min(dt, 0.05);
+  elapsed += dt;
+
+  updateKeysHop();
+  updateHop(dt);
+
+  if (state.phase === "peck") {
+    peckTimer -= dt;
+    if (peckTimer <= 0 && state.target) startFishing(state.target);
+  }
+
+  updatePosture(dt);
+  updateFishing(dt);
+  updateTufts(dt);
+  updateBubble(dt);
+
+  camCtl.update(dt, new THREE.Vector3(birdPos.x, birdPos.y + 0.55, birdPos.z));
+
+  // 提示语
+  if (state.phase === "idle" || state.phase === "hop") {
+    setTip("点击地面跳过去 · 点击草丛拔蚯蚓 · 按住左键或空格往外拽");
+  } else {
+    setTip("");
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+let tipCache = "";
+function setTip(text) {
+  if (text === tipCache) return;
+  tipCache = text;
+  if (!text) {
+    dom.tip.classList.add("hide");
+  } else {
+    dom.tip.textContent = text;
+    dom.tip.classList.remove("hide");
+  }
+}
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+updateHUD();
+requestAnimationFrame(tick);
+
+// 调试入口
+window.__bb = {
+  state, bird, fish, tufts, birdPos, hop, slab, endGame,
+  tex: { land: !!landImg, bird: !!birdImg },
+  get session() { return session; },
+  project(x, y, z) {
+    const v = new THREE.Vector3(x, y, z).project(camera);
+    return { x: (v.x * 0.5 + 0.5) * window.innerWidth, y: (-v.y * 0.5 + 0.5) * window.innerHeight };
+  }
+};
+</script>
+<script>
+// three.js 走 CDN：慢一点不要紧，超过 22 秒还没起来才提示，且一旦起来就把提示撤掉
+(function () {
+  var el = null, t0 = Date.now();
+  var iv = setInterval(function () {
+    if (window.__bb) {
+      if (el) el.remove();
+      clearInterval(iv);
+      return;
+    }
+    if (!el && Date.now() - t0 > 22000) {
+      el = document.createElement("div");
+      el.className = "bootErr";
+      el.textContent = "场景还没加载出来：需要联网取 three.js，请等几秒或检查网络后刷新。";
+      document.body.appendChild(el);
+    }
+  }, 1000);
+})();
+</script>
+</body>
+</html>

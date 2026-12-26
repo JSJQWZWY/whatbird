@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>白鹡鸰漫步 · 本地测试</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #bfe3f2;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+    }
+    #game {
+      position: fixed;
+      inset: 0;
+    }
+    #game canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #hud {
+      position: fixed;
+      left: 14px;
+      top: 14px;
+      z-index: 10;
+      padding: 10px 14px;
+      border-radius: 12px;
+      color: #243026;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 6px 20px rgba(0,0,0,.12);
+      font-size: 13px;
+      line-height: 1.7;
+      pointer-events: none;
+      user-select: none;
+    }
+    #tip {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 10;
+      padding: 8px 14px;
+      border-radius: 999px;
+      color: #fff;
+      background: rgba(30, 45, 35, .58);
+      font-size: 13px;
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    /* ===== 游戏结束画面（收集到发光方块后出现，可重新开始）===== */
+    #gameover {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 42px 112px;
+      overflow-y: auto;
+      background: rgba(12, 20, 18, .62);
+      backdrop-filter: blur(3px);
+    }
+    #gameover.show { display: flex; }
+    #gameover .panel {
+      position: relative;
+      width: min(440px, 86vw);
+      margin: auto;
+      padding: 32px 28px 26px;
+      border-radius: 22px;
+      text-align: center;
+      color: #243026;
+      background: linear-gradient(180deg, #fdf8e8 0%, #f3e7c8 100%);
+      border: 4px solid #8a5a32;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255,255,255,.55);
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+      overflow: visible;
+    }
+    .end-cutout {
+      position: absolute;
+      z-index: 5;
+      right: -98px;
+      top: 35%;
+      width: 190px;
+      height: auto;
+      pointer-events: none;
+      user-select: none;
+      transform: rotate(8deg);
+      transform-origin: 50% 58%;
+      filter: drop-shadow(0 16px 13px rgba(0, 0, 0, .32));
+      animation: wagtailCutoutIn .58s cubic-bezier(.18, 1.28, .32, 1) both;
+    }
+    #gameover .panel > h1,
+    #gameover .panel > p,
+    #gameover .panel .result-science,
+    #gameover .panel .progress-wrap,
+    #gameover .panel #restart-btn { position: relative; z-index: 2; }
+    @keyframes wagtailCutoutIn {
+      0% { opacity: 0; transform: translate(28px, 22px) rotate(-4deg) scale(.86); }
+      68% { opacity: 1; transform: translate(-5px, -4px) rotate(11deg) scale(1.06); }
+      100% { opacity: 1; transform: translate(0, 0) rotate(8deg) scale(1); }
+    }
+    .result-science {
+      margin: 0 0 20px;
+      padding: 14px 16px;
+      text-align: left;
+      border-radius: 15px;
+      border: 1px solid rgba(138, 90, 50, .38);
+      background: rgba(255, 255, 255, .58);
+      box-shadow: inset 0 0 0 3px rgba(255, 244, 214, .65);
+    }
+    .result-science h2 {
+      margin: 0 0 8px;
+      font-size: 17px;
+      line-height: 1.4;
+      color: #70400f;
+    }
+    .result-science p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.82;
+      color: #5b4a34;
+    }
+    @media (max-width: 760px) {
+      #gameover { padding: 58px 18px 24px; }
+      .end-cutout {
+        width: 118px;
+        right: -24px;
+        top: -54px;
+      }
+    }
+    #gameover h1 {
+      margin: 0 0 10px;
+      font-size: 34px;
+      letter-spacing: 4px;
+      color: #7a3f10;
+      text-shadow: 2px 2px 0 #ffd98a;
+    }
+    #gameover p {
+      margin: 0 0 22px;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #5b4a34;
+    }
+    /* ===== 结束页收集进度条 ===== */
+    #gameover .progress-wrap { margin: 0 0 20px; }
+    #gameover .progress-label {
+      margin-bottom: 9px;
+      font-size: 13px;
+      letter-spacing: .5px;
+      color: #5b4a34;
+    }
+    #gameover .progress-label b { color: #b06b12; font-size: 16px; }
+    #gameover .progress-track {
+      position: relative;
+      height: 16px;
+      border-radius: 999px;
+      background: #e2d3b4;
+      border: 2px solid #b78a4e;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, .18);
+    }
+    #gameover .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ffd76e 0%, #f0a53a 55%, #e07a24 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .65);
+      transition: width .35s ease;
+    }
+    #restart-btn {
+      display: inline-block;
+      padding: 12px 34px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: #fff;
+      cursor: pointer;
+      background: linear-gradient(180deg, #6fbf4a 0%, #4a8f2f 100%);
+      box-shadow: 0 5px 0 #2f641c, 0 8px 18px rgba(0, 0, 0, .25);
+      transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+      pointer-events: auto;
+    }
+    #restart-btn:hover { filter: brightness(1.07); }
+    #restart-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #2f641c, 0 3px 8px rgba(0, 0, 0, .25);
+    }
+  </style>
+
+  <!-- 让浏览器从 CDN 加载 Three.js；game-wagtail.js 也通过同一个 importmap 引用 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <div id="game"></div>
+
+  <div id="hud">
+    <b>白鹡鸰漫步</b><br />
+    WASD / 方向键：移动<br />
+    鼠标移动：转动视角<br />
+    滚轮：拉近 / 拉远<br />
+    点击地面、桌面、椅面、柜台：起飞降落<br />
+    E：拾取 / 挖掘 / 互动
+  </div>
+
+  <div id="tip">点击桌子、椅子、柜台或地面，小鸟会飞过去并停住</div>
+
+  <!-- 游戏结束画面：收集到发光方块后显示 -->
+  <div id="gameover">
+    <div class="panel">
+      <img class="end-cutout" src="textures/icecream-cutout.png" alt="白鹡鸰和蛋筒透明抠图" />
+      <h1>你找到了神秘方块</h1>
+      <p>白鹡鸰被吸了进去，小鸟是否会开始下一段神秘之旅呢</p>
+      <section class="result-science">
+        <h2>水边的小忙人</h2>
+        <p>白鹡鸰常在水边、草地和开阔地面活动，吃昆虫和小型无脊椎动物。它走路快、尾巴翘，飞行呈波浪形，是识别它的三个关键动作。它适应力强，人类活动的地方也常能见到。下次看到黑白小鸟边走边翘尾，多半就是它。</p>
+      </section>
+      <div class="progress-wrap">
+        <div class="progress-label">你一共收集到了 <b id="progress-count">0</b> / <b id="progress-total">8</b> 个物品</div>
+        <div class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
+      </div>
+      <button id="restart-btn" type="button">重新开始</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import makeWagtailGame from "./game-wagtail.js";
+
+    const container = document.getElementById("game");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6383a6);
+    scene.fog = new THREE.Fog(0x6383a6,8,65);
+
+    // ===== 白天室外灯光组（像素卡通 Toon 画风：硬边阴影，暗部不死黑、也不冲淡阴影）=====
+    // 环境光压低强度，负责托住暗部；不会盖过主光阴影
+    const ambient = new THREE.AmbientLight(0xbcd6e8, 0.25);
+    scene.add(ambient);
+
+    // 半球天光：天空淡蓝 / 地面草绿，给背光面一点环境色偏
+    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6d7f45, 0.30);
+    hemi.position.set(0, 40, 0);
+    scene.add(hemi);
+
+    // 斜向白天日光主光源：开启硬阴影，shadow.radius 强制为 0（禁止软模糊）
+    const sun = new THREE.DirectionalLight(0xfff3d6, 1.45);
+    sun.position.set(-24, 34, 18);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 0;             // 硬边阴影：不模糊
+    sun.shadow.bias = -0.0006;         // 消除表面黑斑条纹
+    sun.shadow.normalBias = 0.03;      // 抑制自身投影产生条纹
+    // 正交 shadow 摄像机：包围盒 64×64，完整覆盖 44×44 草地场景（含对角线）
+    sun.shadow.camera.left = -32;
+    sun.shadow.camera.right = 32;
+    sun.shadow.camera.top = 32;
+    sun.shadow.camera.bottom = -32;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 120;
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun);
+    sun.target.position.set(0, 0, 0);
+    scene.add(sun.target);
+
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      200
+    );
+    camera.position.set(0, 7, 13);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance"
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    // 像素硬阴影：PCFHardShadowMap（若 three 版本未内置该常量，退回同样是硬边的 PCFShadowMap）
+    renderer.shadowMap.type = THREE.PCFHardShadowMap ?? THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    // 主框架通常会提供全局 keys；本地测试在这里自己维护一份。
+    const keys = {};
+    window.keys = keys;
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (
+        e.code === "ArrowUp" ||
+        e.code === "ArrowDown" ||
+        e.code === "ArrowLeft" ||
+        e.code === "ArrowRight" ||
+        e.code === "Space"
+      ) {
+        e.preventDefault();
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    // 小组主框架里的结束接口；本地测试先用弹窗显示。
+    window.endGame = function (key, score) {
+      console.log("endGame:", key, score);
+      alert(`本局结束：${key}，得分 ${score}`);
+    };
+
+    const game = makeWagtailGame(null, scene, camera, renderer);
+    window.__birdGame = game;
+    game.init();
+
+    const clock = new THREE.Clock();
+
+    // ==========================================================================
+    // 室内灯已迁移到 game-wagtail.js：本页只写环境光（ambient / hemi / sun）。
+    // 室内聚光灯由模块在 init() 中按 ceiling-light 模型位置创建，destroy() 时移除并释放。
+    // ==========================================================================
+
+    // 游戏结束画面：点击「重新开始」刷新页面，完整重置所有收集状态与场景
+    const gameoverDom = document.getElementById("gameover");
+    const progressFill = document.getElementById("progress-fill");
+    const progressCount = document.getElementById("progress-count");
+    const progressTotal = document.getElementById("progress-total");
+    document.getElementById("restart-btn").addEventListener("click", () => {
+      window.location.reload();
+    });
+
+    // 供 game-wagtail.js 的 destroy() 调用：游戏结束/切走时停掉本页循环，不再占用 CPU/GPU
+    let loopRunning = true;
+    let rafId = 0;
+    window.__wagtailStopLoop = () => {
+      loopRunning = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      // 用完即从全局移除，避免残留钩子影响后续切换进来的其它游戏
+      try { delete window.__wagtailStopLoop; } catch (_) { window.__wagtailStopLoop = undefined; }
+    };
+
+    function animate() {
+        if (!loopRunning) return;
+        rafId = requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        // =========新增：开关交互提示（复用页面已有的#tip元素）=========
+        const tipDom = document.getElementById("tip");
+        if(game.showLightSwitchHint){
+            tipDom.style.display = "block";
+            tipDom.innerText = "按 E 开关室内顶灯";
+        }else{
+            // 远离开关时恢复原来的默认提示文字
+            tipDom.style.display = "block";
+            tipDom.innerText = "点击桌子、椅子、柜台或地面，小鸟会飞过去并停住";
+        }
+        // ==============================================================
+
+        game.update(dt);
+        game.draw();
+        renderer.render(scene,camera);
+
+        // 收集到发光方块（game.gameWin）→ 弹出游戏结束画面
+        if (game.gameWin) {
+            gameoverDom.classList.add("show");
+            // 结束页进度条：显示本局一共收集到了 X / 8 个物品
+            const total = typeof game.totalItems === "number" ? game.totalItems : 8;
+            const got = typeof game.collectedCount === "number" ? game.collectedCount : 0;
+            if (progressCount) progressCount.textContent = String(got);
+            if (progressTotal) progressTotal.textContent = String(total);
+            if (progressFill) progressFill.style.width = (total > 0 ? (got / total) * 100 : 0) + "%";
+        }
+    }
+
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener("beforeunload", () => {
+      if (typeof game.destroy === "function") game.destroy();
+    });
+    window.addEventListener("pagehide", () => {
+      if (typeof game.destroy === "function") game.destroy();
+    }, { once: true });
+  </script>
+</body>
+</html>

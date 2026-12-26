@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#eef7f1" />
+  <title>红耳鹎填色 · 本地测试</title>
+  <link rel="icon" href="data:," />
+  <!-- 公用整体网页样式（与 D 盘组件一致），已内联，和 icecream 包一样可以单页直接打开 -->
+<style>
+:root { --main-color: #66ccff; --bg-color: #fdf8ee; --font: "PingFang SC", sans-serif; }
+body { background: var(--bg-color); font-family: var(--font); }
+.btn { background: var(--main-color); color: #fff; border-radius: 8px; padding: 10px 24px; }
+.card { background: #fff; border: 2px solid var(--main-color); border-radius: 12px; }
+.back-btn { position: fixed; top: 16px; left: 16px; }
+</style>
+<style>
+/* 页面级样式：只让本页铺满视口；把组件嵌进大网页时删掉这一段即可 */
+html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+</style>
+<style>
+/* 红耳鹎填色的组件样式（只作用于 .reb-app 内部，避免污染宿主页面） */
+.reb-app {
+  --reb-ink: #243026;
+  --reb-line: #d9e4e8;
+  --reb-accent: #66ccff;
+  --reb-paper: #ffffff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: var(--reb-ink);
+  font-family: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background:
+    radial-gradient(120% 80% at 50% 0%, #f4fbff 0%, #eef7f1 55%, #e8f1ee 100%);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.reb-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 18px 6px;
+}
+.reb-title { font-size: 18px; font-weight: 700; letter-spacing: 1px; }
+.reb-hint { font-size: 12.5px; color: #5d6f66; }
+
+.reb-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px 4px;
+}
+.reb-canvas {
+  display: block;
+  border-radius: 14px;
+  background: #fffdf7;
+  box-shadow: 0 12px 34px rgba(36, 60, 52, .16), 0 0 0 1px rgba(120, 150, 140, .18);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.reb-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  max-width: 92%;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(36, 48, 38, .72);
+  color: #fff;
+  font-size: 12.5px;
+  line-height: 1.4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.reb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+  padding: 8px 14px max(12px, env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, .78);
+  border-top: 1px solid rgba(120, 150, 140, .16);
+  backdrop-filter: blur(6px);
+}
+.reb-swatches { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.reb-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 54px;
+  min-height: 44px;
+  padding: 5px 0 4px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: #4a5b53;
+  transition: transform .12s ease, background .12s ease;
+}
+.reb-swatch:hover { background: rgba(102, 204, 255, .14); }
+.reb-swatch:active { transform: scale(.94); }
+.reb-swatch i {
+  display: block;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 3px #fff, 0 2px 6px rgba(0, 0, 0, .22);
+}
+.reb-swatch span { font-size: 11.5px; line-height: 1.1; }
+.reb-swatch.is-on { background: rgba(102, 204, 255, .22); }
+.reb-swatch.is-on i { box-shadow: inset 0 0 0 3px #fff, 0 0 0 3px #f4b400, 0 2px 8px rgba(0, 0, 0, .22); }
+
+.reb-progress {
+  font-size: 12.5px;
+  color: #5d6f66;
+  min-width: 84px;
+  text-align: center;
+}
+
+.reb-done-btn {
+  min-width: 116px;
+  min-height: 46px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fff;
+  cursor: not-allowed;
+  background: #b9c8c2;
+  box-shadow: 0 3px 0 #9daeA7;
+  transition: transform .08s ease, background .2s ease;
+}
+.reb-done-btn.is-on {
+  cursor: pointer;
+  background: linear-gradient(180deg, #6fbf4a 0%, #4a8f2f 100%);
+  box-shadow: 0 4px 0 #2f641c, 0 8px 18px rgba(40, 90, 40, .25);
+}
+.reb-done-btn.is-on:active { transform: translateY(3px); box-shadow: 0 1px 0 #2f641c; }
+
+/* ---------- 浮层 ---------- */
+.reb-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(20, 34, 30, .55);
+  backdrop-filter: blur(3px);
+}
+.reb-veil[hidden] { display: none; }
+
+.reb-modal {
+  width: min(460px, 92vw);
+  max-height: 88dvh;
+  overflow: auto;
+  padding: 24px 22px 20px;
+  border-radius: 20px;
+  text-align: center;
+  background: linear-gradient(180deg, #fffdf6 0%, #fdf3dd 100%);
+  border: 3px solid var(--reb-accent);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .3);
+  animation: reb-pop .22s ease-out;
+}
+@keyframes reb-pop { from { transform: scale(.94); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.reb-modal h2 { margin: 0 0 12px; font-size: 20px; color: #2b4a3a; }
+.reb-modal p { margin: 0 0 18px; font-size: 14.5px; line-height: 1.9; color: #4f5d54; }
+.reb-modal .btn {
+  display: inline-block;
+  min-height: 46px;
+  padding: 0 30px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #fff;
+  cursor: pointer;
+  background: var(--reb-accent);
+  box-shadow: 0 4px 0 #3fa6d6;
+}
+.reb-modal .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #3fa6d6; }
+
+.reb-result { text-align: left; }
+.reb-result .reb-done-img {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  max-height: 26dvh;
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 8px 18px rgba(60, 90, 70, .22));
+}
+.reb-result h2 { text-align: center; font-size: 19px; line-height: 1.5; }
+.reb-result h2 b { font-size: 26px; color: #d4492c; }
+.reb-ach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: rgba(255, 213, 128, .28);
+  border: 1px dashed #e0b063;
+}
+.reb-ach img { width: 62px; height: 62px; object-fit: contain; flex: none; }
+.reb-ach b { display: block; font-size: 16px; color: #8a5a1e; }
+.reb-ach span { font-size: 12.5px; color: #7a6a52; }
+.reb-know {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #fff;
+  border: 2px solid var(--reb-line);
+}
+.reb-know h3 { margin: 0 0 6px; font-size: 14.5px; color: #2b6a4e; }
+.reb-know h3 + p { margin: 0 0 14px; }
+.reb-know p:last-child { margin-bottom: 0; }
+.reb-know p { font-size: 13.5px; line-height: 1.85; color: #55635a; text-align: left; }
+
+/* ---------- 科普小卡片（游戏过程中浮出） ---------- */
+.reb-note {
+  position: fixed;
+  left: 18px;
+  bottom: 96px;
+  z-index: 65;
+  width: min(300px, calc(100vw - 36px));
+  padding: 14px 16px 12px;
+  border-radius: 16px;
+  background: #fffdf6;
+  border: 2px solid var(--reb-accent);
+  box-shadow: 0 12px 30px rgba(30, 60, 50, .22);
+  animation: reb-slide .22s ease-out;
+}
+@keyframes reb-slide { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.reb-note[hidden] { display: none; }
+.reb-note h4 { margin: 0 0 6px; font-size: 14px; color: #2b6a4e; }
+.reb-note p { margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: #55635a; }
+.reb-note button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--reb-accent);
+  cursor: pointer;
+}
+
+@media (max-width: 768px) {
+  .reb-top { padding: 10px 14px 2px; }
+  .reb-title { font-size: 16px; }
+  .reb-hint { font-size: 11.5px; }
+  .reb-stage { padding: 4px 8px 2px; }
+  .reb-tip { font-size: 11.5px; bottom: 4px; max-width: 96%; }
+  .reb-bar { gap: 8px 10px; padding: 6px 8px max(10px, env(safe-area-inset-bottom)); }
+  .reb-swatch { width: 48px; }
+  .reb-swatch i { width: 30px; height: 30px; }
+  .reb-swatch span { font-size: 11px; }
+  .reb-progress { min-width: 0; font-size: 12px; }
+  .reb-done-btn { min-width: 96px; min-height: 44px; font-size: 14px; }
+  .reb-note { left: 8px; right: 8px; width: auto; bottom: 92px; }
+  .reb-modal { width: 94vw; padding: 20px 16px 16px; }
+  .reb-result .reb-done-img { max-height: 20dvh; }
+}
+</style>
+</head>
+<body>
+  <!-- 游戏挂载点：data-asset-root 指向本文件夹，素材在 textures/ 里（与本页同级） -->
+  <div id="game" data-asset-root="./" style="height: 100dvh;"></div>
+  <script src="game-redear.js"></script>
+</body>
+</html>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<!-- 第3版：沿用第2版外壳框架（公共场景/光照/主循环），按脚本加开始提示弹窗、绿豆计数器、
+     结束弹窗（得意的珠颈斑鸠图+大字+科普卡片+成就）。视角改为珠颈斑鸠第一视角。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>古菇顾挑绿豆 · 珠颈斑鸠小游戏</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #dceff8;
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+    }
+    #game { position: fixed; inset: 0; }
+    #game canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+    #hud {
+      position: fixed; left: 14px; top: 14px; z-index: 10;
+      padding: 10px 14px; border-radius: 12px;
+      color: #243026; background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 6px 20px rgba(0,0,0,.12);
+      font-size: 13px; line-height: 1.7; pointer-events: none; user-select: none;
+    }
+    #hud .green-count { font-size: 20px; font-weight: 700; color: #4a8f2f; }
+    #tip {
+      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%);
+      z-index: 10; padding: 8px 14px; border-radius: 999px;
+      color: #fff; background: rgba(30, 45, 35, .58);
+      font-size: 13px; pointer-events: none; user-select: none; white-space: nowrap;
+    }
+
+    /* ===== 开始提示弹窗（脚本第 2 步）===== */
+    #start-overlay {
+      position: fixed; inset: 0; z-index: 40; display: flex;
+      align-items: center; justify-content: center;
+      background: rgba(12, 20, 18, .55); backdrop-filter: blur(3px);
+    }
+    #start-overlay.hide { display: none; }
+    #start-overlay .panel {
+      width: min(460px, 88vw); padding: 28px 26px 22px; border-radius: 22px;
+      text-align: center; color: #243026;
+      background: linear-gradient(180deg, #fdf8e8 0%, #f3e7c8 100%);
+      border: 4px solid #8a5a32;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255,255,255,.55);
+    }
+    #start-overlay h2 { margin: 0 0 16px; font-size: 22px; color: #7a3f10; letter-spacing: 2px; }
+    #start-overlay p { margin: 0 0 12px; font-size: 15px; line-height: 1.8; color: #5b4a34; }
+    #start-overlay .close-btn {
+      margin-top: 10px; padding: 10px 30px; border: 0; border-radius: 999px;
+      font-size: 15px; font-weight: 700; color: #fff; cursor: pointer;
+      background: linear-gradient(180deg, #6fbf4a 0%, #4a8f2f 100%);
+      box-shadow: 0 4px 0 #2f641c, 0 6px 14px rgba(0, 0, 0, .2);
+    }
+    #start-overlay .close-btn:active { transform: translateY(3px); }
+
+    /* ===== 开始后的科普弹窗（点关闭提示后弹出，类似结尾科普卡片）===== */
+    #start-science {
+      position: fixed; inset: 0; z-index: 35; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(12, 20, 18, .58); backdrop-filter: blur(3px);
+      overflow-y: auto; padding: 20px;
+    }
+    #start-science.show { display: flex; }
+    #start-science .panel {
+      width: min(520px, 92vw); padding: 28px 26px 24px; border-radius: 22px;
+      text-align: center; color: #243026;
+      background: linear-gradient(180deg, #fdf8e8 0%, #f3e7c8 100%);
+      border: 4px solid #8a5a32;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255,255,255,.55);
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+    }
+    #start-science .bird-img {
+      width: 130px; height: 130px; object-fit: cover; border-radius: 50%;
+      border: 4px solid #8a5a32; margin-bottom: 10px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.25); background: #e8dcc0;
+    }
+    #start-science h2 {
+      margin: 0 0 14px; font-size: 22px; color: #7a3f10;
+      text-shadow: 2px 2px 0 #ffd98a; line-height: 1.4;
+    }
+    #start-science .close-btn {
+      margin-top: 6px; padding: 12px 34px; border: 0; border-radius: 999px;
+      font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #fff; cursor: pointer;
+      background: linear-gradient(180deg, #6fbf4a 0%, #4a8f2f 100%);
+      box-shadow: 0 5px 0 #2f641c, 0 8px 18px rgba(0, 0, 0, .25);
+      transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+    }
+    #start-science .close-btn:hover { filter: brightness(1.07); }
+    #start-science .close-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #2f641c, 0 3px 8px rgba(0, 0, 0, .25); }
+
+    /* ===== 结束弹窗（脚本第 4 步，在原版 #gameover 基础上加图片/科普/成就）===== */
+    #gameover {
+      position: fixed; inset: 0; z-index: 30; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(12, 20, 18, .62); backdrop-filter: blur(3px);
+      overflow-y: auto; padding: 20px;
+    }
+    #gameover.show { display: flex; }
+    #gameover .panel {
+      width: min(520px, 92vw); padding: 28px 26px 24px; border-radius: 22px;
+      text-align: center; color: #243026;
+      background: linear-gradient(180deg, #fdf8e8 0%, #f3e7c8 100%);
+      border: 4px solid #8a5a32;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .35), inset 0 0 0 4px rgba(255,255,255,.55);
+      font-family: "Microsoft YaHei", system-ui, sans-serif;
+    }
+    /* 顶部：得意的珠颈斑鸠图片 */
+    #gameover .bird-img {
+      width: 130px; height: 130px; object-fit: cover; border-radius: 50%;
+      border: 4px solid #8a5a32; margin-bottom: 10px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.25); background: #e8dcc0;
+    }
+    #gameover h1 {
+      margin: 0 0 14px; font-size: 26px; color: #7a3f10;
+      text-shadow: 2px 2px 0 #ffd98a; line-height: 1.4;
+    }
+    /* 科普卡片 */
+    .science-card {
+      background: rgba(255, 255, 255, 0.65); border: 2px solid #b8956a;
+      border-radius: 14px; padding: 14px 16px; margin: 14px 0; text-align: left;
+      max-height: 46vh; overflow-y: auto; font-size: 14px; line-height: 1.85;
+    }
+    .science-card h3 { margin: 0 0 8px; font-size: 15px; color: #7a3f10; }
+    .science-card p { margin: 0; font-size: 13px; line-height: 1.75; color: #5b4a34; }
+    /* 成就 */
+    .achievements { margin: 14px 0 18px; }
+    .achv {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; margin-bottom: 8px; border-radius: 12px;
+      background: rgba(255,255,255,0.5); border: 2px solid transparent; text-align: left;
+    }
+    .achv.unlocked { background: rgba(255, 226, 130, 0.55); border-color: #d4a017; }
+    .achv .icon { font-size: 24px; width: 30px; text-align: center; }
+    .achv .text { flex: 1; }
+    .achv .name { font-size: 14px; font-weight: 700; color: #5b4a34; }
+    .achv .desc { font-size: 12px; color: #7a6a54; margin-top: 2px; }
+    .achv.locked .name, .achv.locked .desc { opacity: 0.5; }
+    #restart-btn {
+      display: inline-block; padding: 12px 34px; border: 0; border-radius: 999px;
+      font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #fff; cursor: pointer;
+      background: linear-gradient(180deg, #6fbf4a 0%, #4a8f2f 100%);
+      box-shadow: 0 5px 0 #2f641c, 0 8px 18px rgba(0, 0, 0, .25);
+      transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+      pointer-events: auto;
+    }
+    #restart-btn:hover { filter: brightness(1.07); }
+    #restart-btn:active { transform: translateY(4px); box-shadow: 0 1px 0 #2f641c, 0 3px 8px rgba(0, 0, 0, .25); }
+  </style>
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="hud">
+    <b>古菇顾挑绿豆</b><br />
+    珠颈斑鸠第一视角<br />
+    滚轮：放大 / 缩小<br />
+    点击谷物：被食用（共需 20 次）<br />
+    谷物消失时会带动周围谷物翻动<br />
+    已吃绿豆：<span class="green-count" id="green-count">0</span> 颗
+  </div>
+  <div id="tip">古菇顾想吃绿豆，把绿豆挑出来吧！</div>
+
+  <!-- 开始提示弹窗（脚本第 2 步：三句话 + 点击关闭）-->
+  <div id="start-overlay">
+    <div class="panel">
+      <h2>古菇顾登场</h2>
+      <p>你是一只快乐的古菇顾。</p>
+      <p>你看到人类的窗台上神奇地出现了一盘吃的！</p>
+      <p>古菇顾想吃绿豆，把绿豆挑出来吧！</p>
+      <button class="close-btn" id="start-close-btn" type="button">点击关闭，开始挑豆</button>
+    </div>
+  </div>
+
+  <!-- 开始后的科普弹窗（点关闭提示后弹出，内容用测试文案占位）-->
+  <div id="start-science">
+    <div class="panel">
+      <img class="bird-img" src="./textures/gugugu-smug-eight.png" alt="珠颈斑鸠" />
+      <h2>认识古菇顾（珠颈斑鸠）</h2>
+      <div class="science-card">
+        <h3>📖 珠颈斑鸠吃什么？</h3>
+        <p>珠颈斑鸠是杂食偏谷物食性的鸟，主要吃谷物、草籽、果实和植物种子，也吃少量昆虫。它常在地面低头啄食，边走边找，遇到人类撒的粮食也不客气。城市绿地、校园、农田都是它的食堂。所以那盘燕麦、小米和绿豆里，它最想挑的当然是绿豆——但其他谷物它其实也吃。</p>
+      </div>
+      <button class="close-btn" id="start-science-btn" type="button">开始挑豆</button>
+    </div>
+  </div>
+
+  <!-- 结束弹窗（脚本第 4 步）-->
+  <div id="gameover">
+    <div class="panel">
+      <img class="bird-img" src="./textures/gugugu-smug-eight.png" alt="得意的珠颈斑鸠" />
+      <h1 id="gameover-title">古菇顾吃饱了！<br/>这一顿吃了 0 颗绿豆！</h1>
+      <div class="science-card">
+        <h3>咕咕的日常</h3>
+        <p>珠颈斑鸠适应力强，城市公园、校园、居民区都能安家。它常在地面找食，吃谷物、草籽和果实，吃饱了就飞到树上或屋檐下休息。繁殖期会用细枝搭一个简单的平台巢，一次产两枚蛋。它叫声低沉，常被误认为“咕咕”的鸽子。挑食？它只是对绿豆格外认真。</p>
+      </div>
+      <div class="achievements" id="achievements"></div>
+      <button id="restart-btn" type="button">再来一顿</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import makeGame from "./dove.js";
+
+    // ===== 外层壳子：全局场景 / 相机 / 渲染器（公共，所有游戏一致）=====
+    const container = document.getElementById("game");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xa8cce8);
+
+    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 7, 13);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFHardShadowMap ?? THREE.PCFShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    // ===== 公共全局光照：白天室外一套（太阳光 / 环境光 / 半球光）=====
+    const ambient = new THREE.AmbientLight(0xbcd6e8, 0.45);
+    scene.add(ambient);
+    const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6d7f45, 0.50);
+    hemi.position.set(0, 40, 0);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight(0xfff3d6, 1.7);
+    sun.position.set(-24, 34, 18);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.radius = 0;
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.03;
+    sun.shadow.camera.left = -32;
+    sun.shadow.camera.right = 32;
+    sun.shadow.camera.top = 32;
+    sun.shadow.camera.bottom = -32;
+    sun.shadow.camera.near = 1;
+    sun.shadow.camera.far = 120;
+    sun.shadow.camera.updateProjectionMatrix();
+    scene.add(sun);
+    sun.target.position.set(0, 0, 0);
+    scene.add(sun.target);
+
+    // ===== 键盘对象（供游戏模块读取）=====
+    const keys = {};
+    window.keys = keys;
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space"].includes(e.code)) e.preventDefault();
+    });
+    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+    // ===== 主框架结束接口（本地测试用弹窗）=====
+    window.endGame = function (key, score) { console.log("endGame:", key, score); };
+
+    // ===== 创建游戏模块 =====
+    const game = makeGame(null, scene, camera, renderer);
+    game.init();
+
+    const clock = new THREE.Clock();
+    const tipDom = document.getElementById("tip");
+    const gameoverDom = document.getElementById("gameover");
+    const greenCountDom = document.getElementById("green-count");
+    const gameoverTitle = document.getElementById("gameover-title");
+    const achievementsDom = document.getElementById("achievements");
+    document.getElementById("restart-btn").addEventListener("click", () => window.location.reload());
+
+    // ===== 成就定义（脚本第 4 步）=====
+    // test(greenEaten, unlockedArr) 返回是否解锁；成就 3 依赖前两个是否触发
+    const ACHIEVEMENTS = [
+      { icon: "🏆", name: "挑食的咕咕才是好咕咕", desc: "挑出超过 15 颗绿豆", test: (g) => g > 15 },
+      { icon: "⚖️", name: "营养均衡？",            desc: "挑出不超过 10 颗绿豆", test: (g) => g <= 10 },
+      { icon: "🐦", name: "咕咕挑食但不多",        desc: "一只普通的古菇顾", test: (g, u) => !u[0] && !u[1] }
+    ];
+
+    function renderAchievements(greenEaten) {
+      // 三个成就都参与判定；只显示已解锁的，未解锁的不显示
+      const unlocked = [false, false, false];
+      unlocked[0] = ACHIEVEMENTS[0].test(greenEaten);
+      unlocked[1] = ACHIEVEMENTS[1].test(greenEaten);
+      unlocked[2] = ACHIEVEMENTS[2].test(greenEaten, unlocked); // 兜底：前两个都没触发时解锁
+      achievementsDom.innerHTML = "";
+      let shown = 0;
+      ACHIEVEMENTS.forEach((a, i) => {
+        if (!unlocked[i]) return;            // 未解锁的不显示
+        const el = document.createElement("div");
+        el.className = "achv unlocked";
+        el.innerHTML =
+          '<div class="icon">' + a.icon + '</div>' +
+          '<div class="text"><div class="name">' + a.name + '</div>' +
+          '<div class="desc">' + a.desc + '</div></div>';
+        achievementsDom.appendChild(el);
+        shown++;
+      });
+      if (!shown) {
+        achievementsDom.innerHTML = '<div style="font-size:13px;color:#7a6a54;text-align:center;padding:6px;">本顿未解锁成就，再喂一次试试？</div>';
+      }
+    }
+
+    // ===== 开始提示：点击关闭后弹出科普弹窗，再点"开始挑豆"才进入游戏 =====
+    document.getElementById("start-close-btn").addEventListener("click", () => {
+      document.getElementById("start-overlay").classList.add("hide");
+      document.getElementById("start-science").classList.add("show");
+    });
+    document.getElementById("start-science-btn").addEventListener("click", () => {
+      document.getElementById("start-science").classList.remove("show");
+    });
+
+    // destroy 后可调用的停止循环钩子（供游戏模块清理）
+    let loopRunning = true, rafId = 0, winShown = false;
+    window.__gameStopLoop = () => {
+      loopRunning = false;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      try { delete window.__gameStopLoop; } catch (_) { window.__gameStopLoop = undefined; }
+    };
+
+    function animate() {
+      if (!loopRunning) return;
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      game.update(dt);
+      game.draw();
+      // #tip：优先游戏模块写入的提示
+      if (typeof game.tipText === "string") {
+        tipDom.style.display = "block";
+        tipDom.innerText = game.tipText;
+      }
+      // 左上角绿豆计数器同步
+      greenCountDom.innerText = game.greenEaten;
+      renderer.render(scene, camera);
+      // 游戏结束：展示弹窗（用 winShown 防止重复触发）
+      if (game.gameWin && !winShown) {
+        winShown = true;
+        const g = game.greenEaten;
+        gameoverTitle.innerHTML = "古菇顾吃饱了！<br/>这一顿吃了 " + g + " 颗绿豆！";
+        renderAchievements(g);
+        gameoverDom.classList.add("show");
+      }
+    }
+    animate();
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener("beforeunload", () => {
+      if (typeof game.destroy === "function") game.destroy();
+    });
+  </script>
+</body>
+</html>
