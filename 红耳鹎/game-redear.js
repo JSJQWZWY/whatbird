@@ -151,7 +151,7 @@
     var assets = {
       line: assetRoot + "textures/红耳鹎+线稿+分区.png",
       mask: MASK_DATA,
-      done: assetRoot + "textures/红耳鹎+鸟+成鸟.png",
+      done: assetRoot + "textures/红耳鹎+鸟+成鸟1.jpg",
       ach: {
         "鸟会画师": assetRoot + "textures/红耳鹎+成就+鸟会画师.png",
         "抽象派大师": assetRoot + "textures/红耳鹎+成就+抽象派大师.png",
