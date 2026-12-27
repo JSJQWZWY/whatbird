@@ -272,3 +272,69 @@ footer {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ---------- 宽屏：七位主角散落在主标题周围 ---------- */
+@media (min-width: 1200px) {
+  .hero {
+    position: relative;
+    min-height: 640px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .roster {
+    position: static;
+    width: 100%;
+    margin: 34px 0 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  .roster-title {
+    margin: 0;
+  }
+
+  .roster ul {
+    position: absolute;
+    inset: 0;
+    display: block;
+    margin: 0;
+    padding: 0;
+    pointer-events: none;
+  }
+
+  .roster li {
+    --x: 50%;
+    --y: 50%;
+    --r: 0deg;
+    position: absolute;
+    left: var(--x);
+    top: var(--y);
+    width: 96px;
+    margin: 0;
+    transform: translate(-50%, -50%) rotate(var(--r));
+    pointer-events: auto;
+    transition: transform 0.2s ease;
+  }
+
+  .roster li:hover {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1.05);
+  }
+
+  .roster img {
+    width: 68px;
+    height: 68px;
+    margin-bottom: 6px;
+    border-width: 3px;
+  }
+
+  .roster li:nth-child(1) { --x: 12%; --y: 150px; --r: -8deg; }
+  .roster li:nth-child(2) { --x: 88%; --y: 155px; --r: 7deg; }
+  .roster li:nth-child(3) { --x: 24%; --y: 255px; --r: 5deg; }
+  .roster li:nth-child(4) { --x: 76%; --y: 265px; --r: -6deg; }
+  .roster li:nth-child(5) { --x: 12%; --y: 370px; --r: 7deg; }
+  .roster li:nth-child(6) { --x: 88%; --y: 385px; --r: -5deg; }
+  .roster li:nth-child(7) { --x: 24%; --y: 475px; --r: -7deg; }
+}
